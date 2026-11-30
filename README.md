@@ -6,6 +6,8 @@
 
 在线演示：<https://searchqianqian.github.io/shop-director-ai/>
 
+线上 API：<https://shop-director-ai-api-qianqian.onrender.com>（Render 免费实例长时间无请求后会休眠，首次唤醒可能需要约 50 秒）
+
 ## 登录与 API 安全
 
 公开演示版不包含账号密码或付费模型 API Key。未配置
