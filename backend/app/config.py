@@ -7,8 +7,10 @@ class Settings(BaseSettings):
     app_env: str = "development"
     allowed_origins: str = "http://localhost:5173"
     director_provider: str = "mock"
-    director_model: str = "gpt-4o-mini"
+    director_model: str = "qwen/qwen3.8-27b"
     openai_api_key: str = ""
+    groq_api_key: str = ""
+    groq_base_url: str = "https://api.groq.com/openai/v1"
     director_fallback_to_mock: bool = True
     video_provider: str = "mock"
     ark_api_key: str = ""
