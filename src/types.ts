@@ -1,5 +1,14 @@
 export type Stage = 'brief' | 'concept' | 'storyboard' | 'generate' | 'export'
 
+export type VideoSettings = {
+  aspectRatio: '9:16' | '16:9' | '1:1'
+  resolution: '720P' | '1080P' | '2K'
+  frameRate: 24 | 25 | 30 | 60
+  targetDuration: '自动' | '15 秒' | '20 秒' | '30 秒'
+  quality: '标准' | '高清'
+  codec: 'H.264' | 'H.265'
+}
+
 export type Brief = {
   brand: string
   product: string
