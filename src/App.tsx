@@ -100,7 +100,7 @@ function LoginScreen({ onAuthenticated }: { onAuthenticated: (token: string) => 
       <form className="login-card" onSubmit={submit}>
         <div className="login-card-head"><span><LockKeyhole size={18} /></span><div><h2>登录工作台</h2><p>仅授权账号可以调用生成服务</p></div></div>
         {authApiUrl ? <>
-          <label><span>账号</span><div className="login-input"><Mail size={15} /><input type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="请输入授权邮箱" required /></div></label>
+          <label><span>账号</span><div className="login-input"><Mail size={15} /><input type="text" inputMode="tel" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="请输入授权账号" required /></div></label>
           <label><span>密码</span><div className="login-input"><LockKeyhole size={15} /><input type={showPassword ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="请输入密码" required /><button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? '隐藏密码' : '显示密码'}>{showPassword ? <EyeOff size={15} /> : <Eye size={15} />}</button></div></label>
           {error && <p className="login-error">{error}</p>}
           <button className="login-submit" disabled={loading}>{loading ? <><LoaderCircle className="spin" size={16} />正在验证</> : <>进入工作台<ArrowRight size={16} /></>}</button>
