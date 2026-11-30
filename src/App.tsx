@@ -1,0 +1,287 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  ArrowLeft, ArrowRight, Check, ChevronDown, CircleDollarSign, Clock3,
+  Download, Film, ImagePlus, LoaderCircle, Menu, MoreHorizontal, Pencil,
+  Play, Plus, RefreshCw, Save, Sparkles, Trash2, Upload, X,
+} from 'lucide-react'
+import { concepts, initialBrief, initialShots } from './data'
+import type { Brief, Concept, Shot, Stage } from './types'
+
+const stages: { id: Stage; label: string; helper: string }[] = [
+  { id: 'brief', label: '说清想法', helper: '商品与目标' },
+  { id: 'concept', label: '选择创意', helper: '方向与预算' },
+  { id: 'storyboard', label: '确认分镜', helper: '镜头与文案' },
+  { id: 'generate', label: '生成镜头', helper: '进度与重试' },
+  { id: 'export', label: '完成成片', helper: '预览与导出' },
+]
+
+const stageIndex = (stage: Stage) => stages.findIndex((item) => item.id === stage)
+
+function App() {
+  const [stage, setStage] = useState<Stage>('brief')
+  const [brief, setBrief] = useState<Brief>(initialBrief)
+  const [selectedConcept, setSelectedConcept] = useState<Concept>(concepts[0])
+  const [shots, setShots] = useState<Shot[]>(initialShots)
+  const [assets, setAssets] = useState<string[]>([])
+  const [mobileNav, setMobileNav] = useState(false)
+  const [toast, setToast] = useState('')
+  const timers = useRef<number[]>([])
+
+  const totalDuration = useMemo(() => shots.reduce((sum, shot) => sum + shot.duration, 0), [shots])
+  const estimatedCost = useMemo(() => Number((totalDuration * 0.038 * 7.2).toFixed(2)), [totalDuration])
+  const completion = useMemo(() => shots.filter((shot) => shot.status === 'review').length, [shots])
+
+  useEffect(() => () => timers.current.forEach(window.clearTimeout), [])
+
+  const notify = (message: string) => {
+    setToast(message)
+    const timer = window.setTimeout(() => setToast(''), 2400)
+    timers.current.push(timer)
+  }
+
+  const goTo = (target: Stage) => {
+    setStage(target)
+    setMobileNav(false)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const next = () => {
+    const index = stageIndex(stage)
+    if (index < stages.length - 1) goTo(stages[index + 1].id)
+  }
+
+  const previous = () => {
+    const index = stageIndex(stage)
+    if (index > 0) goTo(stages[index - 1].id)
+  }
+
+  const handleAssets = (files: FileList | null) => {
+    if (!files) return
+    const urls = Array.from(files).slice(0, 5 - assets.length).map(URL.createObjectURL)
+    setAssets((current) => [...current, ...urls].slice(0, 5))
+    notify(`已加入 ${urls.length} 张素材`)
+  }
+
+  const updateShot = (id: string, patch: Partial<Shot>) => {
+    setShots((current) => current.map((shot) => shot.id === id ? { ...shot, ...patch } : shot))
+  }
+
+  const removeShot = (id: string) => {
+    setShots((current) => current.filter((shot) => shot.id !== id).map((shot, index) => ({ ...shot, order: index + 1 })))
+  }
+
+  const addShot = () => {
+    const order = shots.length + 1
+    setShots((current) => [...current, {
+      id: `s${Date.now()}`, order, title: '补充镜头', duration: 3,
+      scene: '描述这个镜头中需要出现的主体、动作与环境。',
+      camera: '中景，固定机位', overlay: '', status: 'ready', progress: 0, retryCount: 0,
+    }])
+  }
+
+  const simulateGeneration = () => {
+    goTo('generate')
+    setShots((current) => current.map((shot) => ({ ...shot, status: 'queued', progress: 8 })))
+    shots.forEach((shot, index) => {
+      const start = window.setTimeout(() => updateShot(shot.id, { status: 'generating', progress: 48 }), 500 + index * 500)
+      const end = window.setTimeout(() => updateShot(shot.id, { status: 'review', progress: 100 }), 1900 + index * 650)
+      timers.current.push(start, end)
+    })
+  }
+
+  const retryShot = (id: string) => {
+    const target = shots.find((shot) => shot.id === id)
+    if (!target) return
+    updateShot(id, { status: 'generating', progress: 36, retryCount: target.retryCount + 1 })
+    notify(`正在重试，预计新增 ¥${(target.duration * 0.038 * 7.2).toFixed(2)}`)
+    const timer = window.setTimeout(() => updateShot(id, { status: 'review', progress: 100 }), 1800)
+    timers.current.push(timer)
+  }
+
+  return (
+    <div className="app-shell">
+      <header className="topbar">
+        <button className="brand" onClick={() => goTo('brief')} aria-label="返回项目起点">
+          <span className="brand-mark"><Film size={18} /></span>
+          <span><strong>小店导演</strong><small>Shop Director</small></span>
+        </button>
+        <div className="project-title">
+          <span className="status-dot" />
+          <span>桂花拿铁 · 新品宣传</span>
+          <button aria-label="展开项目菜单"><ChevronDown size={15} /></button>
+        </div>
+        <div className="top-actions">
+          <button className="quiet-button" onClick={() => notify('草稿已保存')}><Save size={16} />保存草稿</button>
+          <button className="icon-button mobile-menu" onClick={() => setMobileNav(true)} aria-label="打开步骤导航"><Menu size={19} /></button>
+        </div>
+      </header>
+
+      <aside className={`sidebar ${mobileNav ? 'open' : ''}`}>
+        <div className="sidebar-head">
+          <span>制作进度</span>
+          <button className="icon-button mobile-menu" onClick={() => setMobileNav(false)} aria-label="关闭步骤导航"><X size={18} /></button>
+        </div>
+        <nav>
+          {stages.map((item, index) => {
+            const current = stage === item.id
+            const complete = index < stageIndex(stage)
+            return (
+              <button key={item.id} className={`stage-link ${current ? 'active' : ''}`} onClick={() => goTo(item.id)}>
+                <span className="stage-number">{complete ? <Check size={14} /> : index + 1}</span>
+                <span><strong>{item.label}</strong><small>{item.helper}</small></span>
+              </button>
+            )
+          })}
+        </nav>
+        <div className="sidebar-note">
+          <span>导演提示</span>
+          <p>先确认卖点与行动目标，再决定镜头。漂亮不是唯一标准，信息准确才能发布。</p>
+        </div>
+      </aside>
+      {mobileNav && <button className="scrim" onClick={() => setMobileNav(false)} aria-label="关闭导航遮罩" />}
+
+      <main className="workspace">
+        {stage === 'brief' && <BriefStep brief={brief} setBrief={setBrief} assets={assets} setAssets={setAssets} handleAssets={handleAssets} />}
+        {stage === 'concept' && <ConceptStep selected={selectedConcept} onSelect={setSelectedConcept} />}
+        {stage === 'storyboard' && <StoryboardStep shots={shots} updateShot={updateShot} removeShot={removeShot} addShot={addShot} totalDuration={totalDuration} />}
+        {stage === 'generate' && <GenerateStep shots={shots} retryShot={retryShot} completion={completion} />}
+        {stage === 'export' && <ExportStep brief={brief} shots={shots} totalDuration={totalDuration} notify={notify} />}
+      </main>
+
+      <aside className="inspector">
+        <div className="inspector-block">
+          <span className="inspector-label">本次制作</span>
+          <div className="metric-row"><span><Clock3 size={15} />总时长</span><strong>{totalDuration} 秒</strong></div>
+          <div className="metric-row"><span><Film size={15} />镜头</span><strong>{shots.length} 个</strong></div>
+          <div className="metric-row"><span><CircleDollarSign size={15} />预估费用</span><strong>¥{estimatedCost}</strong></div>
+        </div>
+        <div className="budget-track"><span style={{ width: `${Math.min(estimatedCost / 10 * 100, 100)}%` }} /></div>
+        <p className="budget-copy">预算上限 ¥10.00 · 修改文字和顺序不产生模型费用</p>
+        <div className="inspector-block asset-summary">
+          <span className="inspector-label">真实素材</span>
+          <strong>{assets.length || 0} / 5</strong>
+          <p>{assets.length ? '生成时优先保持商品主体。' : '建议上传真实商品图，提高一致性。'}</p>
+        </div>
+      </aside>
+
+      <footer className="actionbar">
+        <button className="secondary-button" onClick={previous} disabled={stage === 'brief'}><ArrowLeft size={17} />上一步</button>
+        <span className="action-hint">{stages[stageIndex(stage)].helper}</span>
+        {stage === 'storyboard' ? (
+          <button className="primary-button" onClick={simulateGeneration}><Sparkles size={17} />确认预算并生成</button>
+        ) : stage === 'generate' ? (
+          <button className="primary-button" onClick={() => goTo('export')} disabled={completion < shots.length}><Film size={17} />合成预览</button>
+        ) : stage === 'export' ? (
+          <button className="primary-button" onClick={() => notify('演示版已准备导出')}><Download size={17} />导出 MP4</button>
+        ) : (
+          <button className="primary-button" onClick={next}>{stage === 'brief' ? '生成创意方向' : '使用这个方向'}<ArrowRight size={17} /></button>
+        )}
+      </footer>
+      {toast && <div className="toast"><Check size={16} />{toast}</div>}
+    </div>
+  )
+}
+
+function StepHeading({ kicker, title, copy }: { kicker: string; title: string; copy: string }) {
+  return <div className="step-heading"><span>{kicker}</span><h1>{title}</h1><p>{copy}</p></div>
+}
+
+function BriefStep({ brief, setBrief, assets, setAssets, handleAssets }: {
+  brief: Brief; setBrief: (value: Brief) => void; assets: string[]; setAssets: (value: string[]) => void;
+  handleAssets: (files: FileList | null) => void
+}) {
+  const field = (key: keyof Brief, value: string) => setBrief({ ...brief, [key]: value })
+  return <section>
+    <StepHeading kicker="开拍前的三分钟" title="先说清楚，你想卖什么。" copy="不用写专业 Prompt。告诉我们商品、目标和希望顾客做什么，导演会把它翻译成创作语言。" />
+    <div className="form-grid">
+      <label><span>品牌或小店名称</span><input value={brief.brand} onChange={(e) => field('brand', e.target.value)} /></label>
+      <label><span>这次推广什么</span><input value={brief.product} onChange={(e) => field('product', e.target.value)} /></label>
+      <label className="span-2"><span>一句话说清目标</span><textarea rows={3} value={brief.goal} onChange={(e) => field('goal', e.target.value)} /></label>
+      <label><span>最希望被记住的卖点</span><input value={brief.sellingPoint} onChange={(e) => field('sellingPoint', e.target.value)} /></label>
+      <label><span>目标顾客</span><input value={brief.audience} onChange={(e) => field('audience', e.target.value)} /></label>
+      <label><span>价格或活动</span><input value={brief.price} onChange={(e) => field('price', e.target.value)} /></label>
+      <label><span>看完希望顾客做什么</span><input value={brief.cta} onChange={(e) => field('cta', e.target.value)} /></label>
+    </div>
+    <div className="asset-section">
+      <div><h2>真实素材</h2><p>上传商品、门店或品牌素材。演示阶段保存在当前浏览器，不会上传服务器。</p></div>
+      <div className="asset-grid">
+        {assets.map((asset, index) => <div className="asset-tile" key={asset}><img src={asset} alt={`上传素材 ${index + 1}`} /><button onClick={() => setAssets(assets.filter((_, i) => i !== index))} aria-label="移除素材"><X size={14} /></button></div>)}
+        {assets.length < 5 && <label className="upload-tile"><ImagePlus size={24} /><strong>加入图片</strong><span>PNG / JPG / HEIC</span><input type="file" accept="image/*" multiple onChange={(e) => handleAssets(e.target.files)} /></label>}
+      </div>
+    </div>
+  </section>
+}
+
+function ConceptStep({ selected, onSelect }: { selected: Concept; onSelect: (concept: Concept) => void }) {
+  return <section>
+    <StepHeading kicker="创意提案" title="三个方向，选一个值得拍的。" copy="不是盲选风格。每个方向都给出传播钩子、预计时长、成本和主要风险。" />
+    <div className="concept-list">
+      {concepts.map((concept, index) => <button key={concept.id} className={`concept-card ${selected.id === concept.id ? 'selected' : ''}`} onClick={() => onSelect(concept)}>
+        <span className="concept-index">提案 {index + 1}</span>
+        <div className="concept-body"><h2>{concept.title}</h2><blockquote>{concept.hook}</blockquote><p>{concept.description}</p></div>
+        <div className="concept-meta"><span>{concept.mood}</span><strong>{concept.duration}s</strong><strong>约 ¥{concept.cost}</strong><small>{concept.risk}</small></div>
+        <span className="radio-mark">{selected.id === concept.id && <Check size={15} />}</span>
+      </button>)}
+    </div>
+  </section>
+}
+
+function StoryboardStep({ shots, updateShot, removeShot, addShot, totalDuration }: {
+  shots: Shot[]; updateShot: (id: string, patch: Partial<Shot>) => void; removeShot: (id: string) => void; addShot: () => void; totalDuration: number
+}) {
+  return <section>
+    <StepHeading kicker="导演分镜" title="按镜头修改，不必整片重来。" copy={`当前 ${shots.length} 个镜头，共 ${totalDuration} 秒。文字会在合成阶段准确叠加，不交给视频模型猜。`} />
+    <div className="filmstrip">
+      {shots.map((shot) => <article className="shot-card" key={shot.id}>
+        <div className="shot-frame"><span>{String(shot.order).padStart(2, '0')}</span><div className="mock-frame"><div className="frame-light" /><Play size={20} /></div><button aria-label="更多镜头操作"><MoreHorizontal size={18} /></button></div>
+        <div className="shot-editor">
+          <div className="shot-title-row"><input value={shot.title} onChange={(e) => updateShot(shot.id, { title: e.target.value })} /><label><input type="number" min="2" max="8" value={shot.duration} onChange={(e) => updateShot(shot.id, { duration: Number(e.target.value) })} />秒</label></div>
+          <label><span>画面</span><textarea rows={2} value={shot.scene} onChange={(e) => updateShot(shot.id, { scene: e.target.value })} /></label>
+          <label><span>镜头</span><input value={shot.camera} onChange={(e) => updateShot(shot.id, { camera: e.target.value })} /></label>
+          <label><span>屏幕文字</span><input value={shot.overlay} placeholder="此镜头不显示文字" onChange={(e) => updateShot(shot.id, { overlay: e.target.value })} /></label>
+          <div className="shot-actions"><span>预计 ¥{(shot.duration * 0.038 * 7.2).toFixed(2)}</span><button onClick={() => removeShot(shot.id)}><Trash2 size={14} />删除</button></div>
+        </div>
+      </article>)}
+      <button className="add-shot" onClick={addShot}><Plus size={20} />增加一个镜头</button>
+    </div>
+  </section>
+}
+
+function GenerateStep({ shots, retryShot, completion }: { shots: Shot[]; retryShot: (id: string) => void; completion: number }) {
+  return <section>
+    <StepHeading kicker="模拟生成队列" title={completion === shots.length ? '镜头已经到齐。' : '片场正在工作。'} copy="当前阶段不调用付费模型，使用真实任务状态模拟。下一阶段会将相同界面连接到视频API。" />
+    <div className="generation-summary"><div><strong>{completion}/{shots.length}</strong><span>镜头完成</span></div><div className="overall-progress"><span style={{ width: `${completion / shots.length * 100}%` }} /></div><small>模拟任务 · 不产生费用</small></div>
+    <div className="job-list">
+      {shots.map((shot) => <article key={shot.id} className="job-row">
+        <div className="job-thumbnail"><span>{shot.order}</span><Film size={18} /></div>
+        <div className="job-copy"><strong>{shot.title}</strong><span>{shot.duration} 秒 · {shot.camera}</span><div className="shot-progress"><span style={{ width: `${shot.progress}%` }} /></div></div>
+        <div className={`job-status ${shot.status}`}>
+          {shot.status === 'review' ? <><Check size={15} />待复核</> : shot.status === 'generating' ? <><LoaderCircle className="spin" size={15} />生成中</> : '排队中'}
+        </div>
+        <button className="retry-button" disabled={shot.status !== 'review'} onClick={() => retryShot(shot.id)}><RefreshCw size={14} />重试</button>
+      </article>)}
+    </div>
+  </section>
+}
+
+function ExportStep({ brief, shots, totalDuration, notify }: { brief: Brief; shots: Shot[]; totalDuration: number; notify: (message: string) => void }) {
+  const [playing, setPlaying] = useState(false)
+  return <section>
+    <StepHeading kicker="成片预览" title="交付前，再看最后一遍。" copy="这一页模拟云端FFmpeg合成结果。视频API接入后，画面会替换为真实镜头，文字与Logo仍由合成层准确处理。" />
+    <div className="export-layout">
+      <div className={`phone-preview ${playing ? 'playing' : ''}`}>
+        <div className="preview-scene"><div className="sun-disc" /><div className="cup"><span /></div><div className="preview-grain" /></div>
+        <div className="preview-copy"><small>{brief.brand}</small><strong>{brief.product}</strong><span>{brief.price}</span><p>{brief.cta}</p></div>
+        <button className="play-button" onClick={() => setPlaying(!playing)} aria-label={playing ? '暂停预览' : '播放预览'}>{playing ? <span className="pause-icon">Ⅱ</span> : <Play fill="currentColor" size={24} />}</button>
+        <div className="preview-timeline"><span className={playing ? 'animate' : ''} /></div>
+      </div>
+      <div className="export-panel">
+        <div className="delivery-card"><span>输出规格</span><dl><div><dt>画幅</dt><dd>9:16 竖屏</dd></div><div><dt>时长</dt><dd>{totalDuration} 秒</dd></div><div><dt>编码</dt><dd>H.264 · MP4</dd></div><div><dt>分辨率</dt><dd>1080 × 1920</dd></div></dl></div>
+        <div className="checklist"><span>发布前检查</span>{['商品与品牌一致', '价格与活动准确', '字幕在安全区域', '音乐版权已确认'].map((item) => <label key={item}><input type="checkbox" defaultChecked /><span><Check size={13} /></span>{item}</label>)}</div>
+        <button className="wide-secondary" onClick={() => notify('已创建一个可修改的副本')}><Pencil size={15} />返回修改分镜</button>
+      </div>
+    </div>
+  </section>
+}
+
+export default App
