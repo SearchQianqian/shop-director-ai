@@ -4,11 +4,11 @@ import {
   Download, Film, ImagePlus, LoaderCircle, Menu, MoreHorizontal, Pencil,
   Play, Plus, RefreshCw, Save, Sparkles, Trash2, Upload, X,
   Bell, Eye, EyeOff, History, Layers3, LockKeyhole, LogOut, Mail,
-  RefreshCcw, ScanSearch, Settings2, ShieldAlert, ShieldCheck,
-  SlidersHorizontal, Target,
+  FileCheck2, Link2, RefreshCcw, Route, ScanSearch, Settings2,
+  ShieldAlert, ShieldCheck, SlidersHorizontal, Target,
 } from 'lucide-react'
 import { buildConcepts, demoBrief, initialBrief } from './data'
-import type { Brief, Concept, Shot, Stage } from './types'
+import type { Brief, Concept, GenerationMethod, Shot, Stage } from './types'
 import type { VideoSettings } from './types'
 
 const stages: { id: Stage; label: string; helper: string }[] = [
@@ -23,13 +23,21 @@ const stageIndex = (stage: Stage) => stages.findIndex((item) => item.id === stag
 const AUTH_TOKEN_KEY = 'shop-director-session'
 const authApiUrl = import.meta.env.VITE_AUTH_API_URL?.replace(/\/$/, '')
 
-const buildShots = (brief: Brief, concept: Concept): Shot[] => [
-  { id:'s1', order:1, title:'建立场景', duration:4, scene:concept.beats[0], camera:'中近景，固定机位后轻微推进', overlay:concept.hook, status:'ready', progress:0, retryCount:0 },
-  { id:'s2', order:2, title:'商品登场', duration:4, scene:`展示${brief.product || '商品'}的整体外观和使用环境。`, camera:'中景跟随，慢速前移', overlay:'', status:'ready', progress:0, retryCount:0 },
-  { id:'s3', order:3, title:'核心卖点', duration:5, scene:concept.beats[1], camera:'微距特写，轻微慢动作', overlay:concept.evidence, status:'ready', progress:0, retryCount:0 },
-  { id:'s4', order:4, title:'使用体验', duration:3, scene:`目标顾客自然体验${brief.product || '商品'}，呈现真实反馈。`, camera:'侧面近景，轻微环绕', overlay:'', status:'ready', progress:0, retryCount:0 },
-  { id:'s5', order:5, title:'行动收尾', duration:3, scene:concept.beats[2], camera:'静态产品特写', overlay:[brief.price,brief.cta].filter(Boolean).join('｜'), status:'ready', progress:0, retryCount:0 },
-]
+const generationRates: Record<GenerationMethod, number> = {
+  '文生视频': .26, '图生视频': .29, '真实素材运镜': .08, '确定性合成': .02,
+}
+const estimateShotCost = (shot: Pick<Shot, 'duration' | 'generationMethod'>) => shot.duration * generationRates[shot.generationMethod]
+
+const buildShots = (brief: Brief, concept: Concept, assetCount: number): Shot[] => {
+  const source = (index: number, fallback: string) => assetCount > index ? `已上传素材 ${String(index + 1).padStart(2, '0')}` : `待上传：${fallback}`
+  return [
+    { id:'s1', order:1, title:'建立场景', duration:4, scene:concept.beats[0], camera:'中近景，固定机位后轻微推进', overlay:concept.hook, purpose:'用熟悉情境抓住目标顾客', evidence:`目标顾客：${brief.audience || '待补充'}`, source:source(2,'真实使用场景'), generationMethod:assetCount > 2 ? '真实素材运镜' : '文生视频', riskLevel:'中', riskNote:'氛围不能遮蔽商品主题', status:'ready', progress:0, retryCount:0 },
+    { id:'s2', order:2, title:'商品登场', duration:4, scene:`展示${brief.product || '商品'}的整体外观和使用环境。`, camera:'中景跟随，慢速前移', overlay:'', purpose:'让顾客清楚看见真实商品', evidence:`商品主体：${brief.product}`, source:source(0,'商品正面图'), generationMethod:'图生视频', riskLevel:assetCount ? '中' : '高', riskNote:assetCount ? '重点检查包装与Logo一致性' : '缺少商品参考图，禁止直接生成', status:'ready', progress:0, retryCount:0 },
+    { id:'s3', order:3, title:'核心卖点', duration:5, scene:concept.beats[1], camera:'微距特写，轻微慢动作', overlay:concept.evidence, purpose:'把核心卖点转化为视觉证据', evidence:concept.evidence, source:source(1,'商品细节或制作过程'), generationMethod:'图生视频', riskLevel:assetCount > 1 ? '中' : '高', riskNote:assetCount > 1 ? '复核材质、液体和细节真实性' : '卖点缺乏对应素材，建议补充', status:'ready', progress:0, retryCount:0 },
+    { id:'s4', order:4, title:'使用体验', duration:3, scene:`目标顾客自然体验${brief.product || '商品'}，呈现真实反馈。`, camera:'侧面近景，轻微环绕', overlay:'', purpose:'让卖点落到真实使用体验', evidence:`${brief.audience || '顾客'}使用${brief.product}`, source:source(2,'人物使用场景'), generationMethod:assetCount > 2 ? '真实素材运镜' : '文生视频', riskLevel:'中', riskNote:'人物动作保持简单，避免手部错误', status:'ready', progress:0, retryCount:0 },
+    { id:'s5', order:5, title:'行动收尾', duration:3, scene:concept.beats[2], camera:'静态产品特写', overlay:[brief.price,brief.cta].filter(Boolean).join('｜'), purpose:'准确传递价格与行动路径', evidence:[brief.price,brief.cta].filter(Boolean).join('；'), source:source(0,'商品主图'), generationMethod:'确定性合成', riskLevel:'低', riskNote:'文字由合成层叠加，不让模型生成', status:'ready', progress:0, retryCount:0 },
+  ]
+}
 
 function App() {
   const [session, setSession] = useState(() => sessionStorage.getItem(AUTH_TOKEN_KEY) || '')
@@ -121,7 +129,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
   const timers = useRef<number[]>([])
 
   const totalDuration = useMemo(() => shots.reduce((sum, shot) => sum + shot.duration, 0), [shots])
-  const estimatedCost = useMemo(() => Number((totalDuration * 0.038 * 7.2).toFixed(2)), [totalDuration])
+  const estimatedCost = useMemo(() => Number(shots.reduce((sum, shot) => sum + estimateShotCost(shot), 0).toFixed(2)), [shots])
   const completion = useMemo(() => shots.filter((shot) => shot.status === 'review').length, [shots])
   const hasBrief = Boolean(brief.product.trim() || brief.goal.trim() || assets.length)
   const briefReady = Boolean(brief.product.trim() && brief.goal.trim())
@@ -141,7 +149,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
       notify('先填写推广商品和创作目标，再生成创意')
       return
     }
-    if (['storyboard', 'generate', 'export'].includes(target) && shots.length === 0) setShots(buildShots(brief, selectedConcept))
+    if (['storyboard', 'generate', 'export'].includes(target) && shots.length === 0) setShots(buildShots(brief, selectedConcept, assets.length))
     setStage(target)
     setMobileNav(false)
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -153,7 +161,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
       notify('请先填写推广商品和创作目标')
       return
     }
-    if (stage === 'concept' && shots.length === 0) setShots(buildShots(brief, selectedConcept))
+    if (stage === 'concept' && shots.length === 0) setShots(buildShots(brief, selectedConcept, assets.length))
     if (index < stages.length - 1) goTo(stages[index + 1].id)
   }
 
@@ -182,7 +190,9 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
     setShots((current) => [...current, {
       id: `s${Date.now()}`, order, title: '补充镜头', duration: 3,
       scene: '描述这个镜头中需要出现的主体、动作与环境。',
-      camera: '中景，固定机位', overlay: '', status: 'ready', progress: 0, retryCount: 0,
+      camera: '中景，固定机位', overlay: '', purpose: '补充叙事信息', evidence: '待指定',
+      source: '待选择素材', generationMethod: '文生视频', riskLevel: '中', riskNote: '需要确认镜头必要性',
+      status: 'ready', progress: 0, retryCount: 0,
     }])
   }
 
@@ -200,7 +210,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
     const target = shots.find((shot) => shot.id === id)
     if (!target) return
     updateShot(id, { status: 'generating', progress: 36, retryCount: target.retryCount + 1 })
-    notify(`正在重试，预计新增 ¥${(target.duration * 0.038 * 7.2).toFixed(2)}`)
+    notify(`正在重试，预计新增 ¥${estimateShotCost(target).toFixed(2)}`)
     const timer = window.setTimeout(() => updateShot(id, { status: 'review', progress: 100 }), 1800)
     timers.current.push(timer)
   }
@@ -398,17 +408,36 @@ function ConceptStep({ brief, concepts, selected, onSelect, onRefresh }: {
 function StoryboardStep({ shots, updateShot, removeShot, addShot, totalDuration }: {
   shots: Shot[]; updateShot: (id: string, patch: Partial<Shot>) => void; removeShot: (id: string) => void; addShot: () => void; totalDuration: number
 }) {
-  return <section>
-    <StepHeading kicker="导演分镜" title="按镜头修改，不必整片重来。" copy={`当前 ${shots.length} 个镜头，共 ${totalDuration} 秒。文字会在合成阶段准确叠加，不交给视频模型猜。`} />
+  const covered = shots.filter((shot) => shot.evidence && shot.evidence !== '待指定').length
+  const highRisk = shots.filter((shot) => shot.riskLevel === '高').length
+  const readyAssets = shots.filter((shot) => !shot.source.startsWith('待')).length
+  const cost = shots.reduce((sum, shot) => sum + estimateShotCost(shot), 0)
+
+  return <section className="storyboard-stage">
+    <StepHeading kicker="可审核分镜" title="每一镜，都要有拍它的理由。" copy={`当前 ${shots.length} 个镜头，共 ${totalDuration} 秒。先核对卖点、素材和风险，再把预算交给模型。`} />
+    <div className="evidence-dashboard">
+      <div><FileCheck2 size={16} /><span><small>卖点覆盖</small><strong>{covered} / {shots.length} 镜有依据</strong></span></div>
+      <div><Link2 size={16} /><span><small>素材就绪</small><strong>{readyAssets} / {shots.length} 镜已绑定</strong></span></div>
+      <div className={highRisk ? 'warning' : ''}><ShieldAlert size={16} /><span><small>生成风险</small><strong>{highRisk ? `${highRisk} 镜需补素材` : '没有高风险镜头'}</strong></span></div>
+      <div><CircleDollarSign size={16} /><span><small>路线预算</small><strong>约 ¥{cost.toFixed(2)}</strong></span></div>
+    </div>
     <div className="filmstrip">
       {shots.map((shot) => <article className="shot-card" key={shot.id}>
-        <div className="shot-frame"><span>{String(shot.order).padStart(2, '0')}</span><div className="mock-frame"><div className="frame-light" /><Play size={20} /></div><button aria-label="更多镜头操作"><MoreHorizontal size={18} /></button></div>
+        <div className="shot-frame"><span>{String(shot.order).padStart(2, '0')}</span><div className="mock-frame"><div className="frame-light" /><Play size={20} /><em>{shot.generationMethod}</em></div><button aria-label="更多镜头操作"><MoreHorizontal size={18} /></button></div>
         <div className="shot-editor">
           <div className="shot-title-row"><input value={shot.title} onChange={(e) => updateShot(shot.id, { title: e.target.value })} /><label><input type="number" min="2" max="8" value={shot.duration} onChange={(e) => updateShot(shot.id, { duration: Number(e.target.value) })} />秒</label></div>
-          <label><span>画面</span><textarea rows={2} value={shot.scene} onChange={(e) => updateShot(shot.id, { scene: e.target.value })} /></label>
-          <label><span>镜头</span><input value={shot.camera} onChange={(e) => updateShot(shot.id, { camera: e.target.value })} /></label>
-          <label><span>屏幕文字</span><input value={shot.overlay} placeholder="此镜头不显示文字" onChange={(e) => updateShot(shot.id, { overlay: e.target.value })} /></label>
-          <div className="shot-actions"><span>预计 ¥{(shot.duration * 0.038 * 7.2).toFixed(2)}</span><button onClick={() => removeShot(shot.id)}><Trash2 size={14} />删除</button></div>
+          <div className="shot-proof-line"><div><Target size={13} /><span><small>本镜任务</small><strong>{shot.purpose}</strong></span></div><div><ScanSearch size={13} /><span><small>表达证据</small><strong>{shot.evidence}</strong></span></div></div>
+          <div className="shot-copy-grid">
+            <label><span>画面</span><textarea rows={2} value={shot.scene} onChange={(e) => updateShot(shot.id, { scene: e.target.value })} /></label>
+            <label><span>镜头</span><input value={shot.camera} onChange={(e) => updateShot(shot.id, { camera: e.target.value })} /></label>
+            <label><span>屏幕文字</span><input value={shot.overlay} placeholder="此镜头不显示文字" onChange={(e) => updateShot(shot.id, { overlay: e.target.value })} /></label>
+          </div>
+          <div className="production-route">
+            <label><span><Link2 size={12} />依据素材</span><input value={shot.source} onChange={(e) => updateShot(shot.id, { source: e.target.value })} /></label>
+            <label><span><Route size={12} />生成路线</span><select value={shot.generationMethod} onChange={(e) => updateShot(shot.id, { generationMethod: e.target.value as GenerationMethod })}><option>文生视频</option><option>图生视频</option><option>真实素材运镜</option><option>确定性合成</option></select></label>
+            <div className={`risk-cell risk-${shot.riskLevel}`}><span>风险 {shot.riskLevel}</span><p>{shot.riskNote}</p></div>
+          </div>
+          <div className="shot-actions"><span>{shot.generationMethod} · 预计 ¥{estimateShotCost(shot).toFixed(2)}</span><button onClick={() => removeShot(shot.id)}><Trash2 size={14} />删除</button></div>
         </div>
       </article>)}
       <button className="add-shot" onClick={addShot}><Plus size={20} />增加一个镜头</button>
