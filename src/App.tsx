@@ -230,7 +230,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
   }
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${stage === 'brief' ? 'home-mode' : ''}`}>
       <header className="topbar">
         <button className="brand" onClick={() => goTo('brief')} aria-label="返回项目起点">
           <span className="brand-mark"><Film size={18} /></span>
@@ -282,7 +282,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
       {mobileNav && <button className="scrim" onClick={() => setMobileNav(false)} aria-label="关闭导航遮罩" />}
 
       <main className="workspace">
-        {stage === 'brief' && <BriefStep brief={brief} setBrief={setBrief} assets={assets} setAssets={setAssets} handleAssets={handleAssets} videoSettings={videoSettings} hasBrief={hasBrief} />}
+        {stage === 'brief' && <BriefStep brief={brief} setBrief={setBrief} assets={assets} setAssets={setAssets} handleAssets={handleAssets} videoSettings={videoSettings} onLaunch={runAgent} briefReady={briefReady} />}
         {stage === 'concept' && <ConceptStep brief={brief} concepts={conceptOptions} selected={selectedConcept} onSelect={(concept) => { setSelectedConceptId(concept.id); setShots([]) }} onRefresh={() => { setSelectedConceptId('emotion'); setShots([]); notify('已根据当前商品信息更新三套方向') }} />}
         {stage === 'storyboard' && <StoryboardStep shots={shots} updateShot={updateShot} removeShot={removeShot} addShot={addShot} totalDuration={totalDuration} />}
         {stage === 'generate' && <GenerateStep shots={shots} retryShot={retryShot} completion={completion} concept={selectedConcept} onEditConcept={() => goTo('concept')} onEditStoryboard={() => goTo('storyboard')} />}
@@ -344,29 +344,37 @@ function StepHeading({ kicker, title, copy }: { kicker: string; title: string; c
   return <div className="step-heading"><span>{kicker}</span><h1>{title}</h1><p>{copy}</p></div>
 }
 
-function BriefStep({ brief, setBrief, assets, setAssets, handleAssets, videoSettings, hasBrief }: {
+function BriefStep({ brief, setBrief, assets, setAssets, handleAssets, videoSettings, onLaunch, briefReady }: {
   brief: Brief; setBrief: (value: Brief) => void; assets: string[]; setAssets: (value: string[]) => void;
-  handleAssets: (files: FileList | null) => void; videoSettings: VideoSettings; hasBrief: boolean
+  handleAssets: (files: FileList | null) => void; videoSettings: VideoSettings; onLaunch: () => void; briefReady: boolean
 }) {
   const field = (key: keyof Brief, value: string) => setBrief({ ...brief, [key]: value })
-  return <section className="brief-stage">
-    <div className="brief-copy-panel">
-      <StepHeading kicker="AI 创意导演" title="上传商品，说一句想法，直接等成片。" copy="Agent 会自动理解商品、选择创意、规划分镜并调用生成工具。创意和分镜仍可在需要时展开修改。" />
-      <div className="prompt-composer">
-        <div className="prompt-head"><span><Sparkles size={14} />创作意图</span><small>支持自然语言</small></div>
-        <textarea rows={4} value={brief.goal} onChange={(e) => field('goal', e.target.value)} placeholder="例如：为新品桂花拿铁制作一支秋日氛围短片，突出真桂花和到店优惠……" />
-        <div className="prompt-tools"><button onClick={() => setBrief(demoBrief)}><Layers3 size={14} />载入咖啡示例</button><span>建议 30–100 字</span></div>
+  return <section className="agent-home">
+    <div className="agent-home-heading">
+      <span><Sparkles size={14} />小店导演 Agent</span>
+      <h1>一个想法，直接变成一支视频。</h1>
+      <p>上传商品，告诉我想卖什么。创意、分镜、生成与合成由 Agent 自动完成。</p>
+    </div>
+
+    <div className="agent-composer">
+      <div className="composer-assets">
+        {assets.map((asset, index) => <div className="composer-thumb" key={asset}><img src={asset} alt={`商品素材 ${index + 1}`} /><button onClick={() => setAssets(assets.filter((_, i) => i !== index))} aria-label="移除素材"><X size={12} /></button></div>)}
+        {assets.length < 5 && <label className="composer-upload"><ImagePlus size={18} /><span>{assets.length ? '继续添加' : '上传商品图'}</span><input type="file" accept="image/*" multiple onChange={(e) => handleAssets(e.target.files)} /></label>}
+        {!assets.length && <small>建议上传 1–3 张真实商品或门店图片</small>}
+      </div>
+      <textarea rows={5} value={brief.goal} onChange={(e) => field('goal', e.target.value)} placeholder="描述你想要的视频，例如：为秋季新品桂花拿铁做一支 15 秒竖屏视频，吸引附近上班族本周到店尝鲜……" />
+      <div className="composer-footer">
+        <div className="quick-settings"><span>{videoSettings.aspectRatio}</span><span>{videoSettings.targetDuration === '自动' ? '自动时长' : videoSettings.targetDuration}</span><span>智能匹配模型</span></div>
+        <button className="agent-create-button" onClick={onLaunch} disabled={!briefReady}><Sparkles size={16} />开始制作</button>
       </div>
     </div>
-    <div className="brief-live-preview" aria-label="创意画布预览">
-      <div className="canvas-toolbar"><span>{videoSettings.aspectRatio}</span><span>{videoSettings.resolution}</span><span>{videoSettings.frameRate} FPS</span><button><MoreHorizontal size={17} /></button></div>
-      <div className={`canvas-phone ${hasBrief ? '' : 'empty'}`}>
-        {hasBrief ? <><div className="canvas-glow" /><div className="canvas-cup"><span /></div><div className="canvas-title"><small>{brief.brand || '你的品牌'}</small><strong>{brief.product || '商品名称'}</strong><span>{brief.sellingPoint || '等待补充核心卖点'}</span></div><button className="canvas-play"><Play size={18} fill="currentColor" /></button></> : <div className="canvas-empty"><ImagePlus size={24} /><strong>等待商品素材</strong><span>填写创作意图或上传图片后显示预览</span></div>}
-      </div>
-      <div className="canvas-caption"><span className="live-dot" />画布预览</div>
-    </div>
+
+    <div className="prompt-suggestions"><span>试试</span><button onClick={() => setBrief(demoBrief)}>咖啡新品到店推广</button><button onClick={() => field('goal', '根据我上传的商品图，制作一支突出质感与核心卖点的15秒竖屏带货视频。')}>商品卖点展示</button><button onClick={() => field('goal', '制作一支节奏明快的门店活动视频，准确展示优惠信息并引导顾客到店。')}>门店活动引流</button></div>
+
+    <div className="agent-capabilities"><span><Check size={13} />理解商品</span><span><Check size={13} />选择创意</span><span><Check size={13} />规划分镜</span><span><Check size={13} />生成并合成</span></div>
+
     <details className="brief-details">
-      <summary><span>补充商品信息</span><small>可选 · 有助于提高准确性</small><ChevronDown size={15} /></summary>
+      <summary><span><SlidersHorizontal size={14} />更多控制</span><small>品牌、卖点、价格与行动指引</small><ChevronDown size={15} /></summary>
       <div className="brief-fields-panel">
       <div className="panel-heading"><span>商品信息</span><small>用于生成脚本与字幕</small></div>
       <div className="form-grid">
@@ -379,13 +387,6 @@ function BriefStep({ brief, setBrief, assets, setAssets, handleAssets, videoSett
       </div>
       </div>
     </details>
-    <div className="asset-section brief-assets">
-      <div><h2>真实素材</h2><p>上传商品、门店或品牌素材。演示阶段保存在当前浏览器，不会上传服务器。</p></div>
-      <div className="asset-grid">
-        {assets.map((asset, index) => <div className="asset-tile" key={asset}><img src={asset} alt={`上传素材 ${index + 1}`} /><button onClick={() => setAssets(assets.filter((_, i) => i !== index))} aria-label="移除素材"><X size={14} /></button></div>)}
-        {assets.length < 5 && <label className="upload-tile"><ImagePlus size={24} /><strong>加入图片</strong><span>PNG / JPG / HEIC</span><input type="file" accept="image/*" multiple onChange={(e) => handleAssets(e.target.files)} /></label>}
-      </div>
-    </div>
   </section>
 }
 
