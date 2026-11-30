@@ -1,0 +1,17 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+node_modules/
+.next/
+dist/
+build/
+__pycache__/
+*.pyc
+*.mp4
+*.mov
+*.wav
+*.mp3
+uploads/
+outputs/
+
