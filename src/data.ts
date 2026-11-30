@@ -1,6 +1,17 @@
 import type { Brief, Concept, Shot } from './types'
 
 export const initialBrief: Brief = {
+  brand: '',
+  product: '',
+  goal: '',
+  audience: '',
+  sellingPoint: '',
+  price: '',
+  cta: '',
+  style: '',
+}
+
+export const demoBrief: Brief = {
   brand: '转角咖啡',
   product: '桂花拿铁',
   goal: '做一支秋日新品视频，吸引附近上班族本周到店尝鲜。',
