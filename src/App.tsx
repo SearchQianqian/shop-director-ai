@@ -3,6 +3,7 @@ import {
   ArrowLeft, ArrowRight, Check, ChevronDown, CircleDollarSign, Clock3,
   Download, Film, ImagePlus, LoaderCircle, Menu, MoreHorizontal, Pencil,
   Play, Plus, RefreshCw, Save, Sparkles, Trash2, Upload, X,
+  Bell, History, Layers3, Settings2, SlidersHorizontal,
 } from 'lucide-react'
 import { concepts, initialBrief, initialShots } from './data'
 import type { Brief, Concept, Shot, Stage } from './types'
@@ -111,7 +112,10 @@ function App() {
           <button aria-label="展开项目菜单"><ChevronDown size={15} /></button>
         </div>
         <div className="top-actions">
+          <button className="top-tool" aria-label="生成历史"><History size={16} /><span>历史</span></button>
+          <button className="top-tool" aria-label="通知"><Bell size={16} /></button>
           <button className="quiet-button" onClick={() => notify('草稿已保存')}><Save size={16} />保存草稿</button>
+          <span className="avatar">G</span>
           <button className="icon-button mobile-menu" onClick={() => setMobileNav(true)} aria-label="打开步骤导航"><Menu size={19} /></button>
         </div>
       </header>
@@ -149,6 +153,8 @@ function App() {
       </main>
 
       <aside className="inspector">
+        <div className="inspector-title"><span><SlidersHorizontal size={15} />生成设置</span><button aria-label="设置"><Settings2 size={15} /></button></div>
+        <div className="model-select"><small>视频模型</small><strong>Director Mock v0.1</strong><span>演示模式</span></div>
         <div className="inspector-block">
           <span className="inspector-label">本次制作</span>
           <div className="metric-row"><span><Clock3 size={15} />总时长</span><strong>{totalDuration} 秒</strong></div>
@@ -191,18 +197,37 @@ function BriefStep({ brief, setBrief, assets, setAssets, handleAssets }: {
   handleAssets: (files: FileList | null) => void
 }) {
   const field = (key: keyof Brief, value: string) => setBrief({ ...brief, [key]: value })
-  return <section>
-    <StepHeading kicker="开拍前的三分钟" title="先说清楚，你想卖什么。" copy="不用写专业 Prompt。告诉我们商品、目标和希望顾客做什么，导演会把它翻译成创作语言。" />
-    <div className="form-grid">
+  return <section className="brief-stage">
+    <div className="brief-copy-panel">
+      <StepHeading kicker="AI 创意导演" title="把一个想法，变成一支能卖货的视频。" copy="上传真实商品，说明目标，其余交给导演工作流。你始终可以修改创意、分镜和最终字幕。" />
+      <div className="prompt-composer">
+        <div className="prompt-head"><span><Sparkles size={14} />创作意图</span><small>支持自然语言</small></div>
+        <textarea rows={4} value={brief.goal} onChange={(e) => field('goal', e.target.value)} placeholder="例如：为新品桂花拿铁制作一支秋日氛围短片，突出真桂花和到店优惠……" />
+        <div className="prompt-tools"><button><Layers3 size={14} />参考热门模板</button><span>建议 30–100 字</span></div>
+      </div>
+    </div>
+    <div className="brief-live-preview" aria-label="创意画布预览">
+      <div className="canvas-toolbar"><span>9:16</span><span>1080P</span><button><MoreHorizontal size={17} /></button></div>
+      <div className="canvas-phone">
+        <div className="canvas-glow" />
+        <div className="canvas-cup"><span /></div>
+        <div className="canvas-title"><small>{brief.brand || '你的品牌'}</small><strong>{brief.product || '商品名称'}</strong><span>{brief.sellingPoint || '把核心卖点写在这里'}</span></div>
+        <button className="canvas-play"><Play size={18} fill="currentColor" /></button>
+      </div>
+      <div className="canvas-caption"><span className="live-dot" />画布预览</div>
+    </div>
+    <div className="brief-fields-panel">
+      <div className="panel-heading"><span>商品信息</span><small>用于生成脚本与字幕</small></div>
+      <div className="form-grid">
       <label><span>品牌或小店名称</span><input value={brief.brand} onChange={(e) => field('brand', e.target.value)} /></label>
       <label><span>这次推广什么</span><input value={brief.product} onChange={(e) => field('product', e.target.value)} /></label>
-      <label className="span-2"><span>一句话说清目标</span><textarea rows={3} value={brief.goal} onChange={(e) => field('goal', e.target.value)} /></label>
       <label><span>最希望被记住的卖点</span><input value={brief.sellingPoint} onChange={(e) => field('sellingPoint', e.target.value)} /></label>
       <label><span>目标顾客</span><input value={brief.audience} onChange={(e) => field('audience', e.target.value)} /></label>
       <label><span>价格或活动</span><input value={brief.price} onChange={(e) => field('price', e.target.value)} /></label>
       <label><span>看完希望顾客做什么</span><input value={brief.cta} onChange={(e) => field('cta', e.target.value)} /></label>
+      </div>
     </div>
-    <div className="asset-section">
+    <div className="asset-section brief-assets">
       <div><h2>真实素材</h2><p>上传商品、门店或品牌素材。演示阶段保存在当前浏览器，不会上传服务器。</p></div>
       <div className="asset-grid">
         {assets.map((asset, index) => <div className="asset-tile" key={asset}><img src={asset} alt={`上传素材 ${index + 1}`} /><button onClick={() => setAssets(assets.filter((_, i) => i !== index))} aria-label="移除素材"><X size={14} /></button></div>)}
