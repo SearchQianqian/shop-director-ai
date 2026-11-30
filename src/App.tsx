@@ -3,7 +3,8 @@ import {
   ArrowLeft, ArrowRight, Check, ChevronDown, CircleDollarSign, Clock3,
   Download, Film, ImagePlus, LoaderCircle, Menu, MoreHorizontal, Pencil,
   Play, Plus, RefreshCw, Save, Sparkles, Trash2, Upload, X,
-  Bell, History, Layers3, Settings2, SlidersHorizontal,
+  Bell, Eye, EyeOff, History, Layers3, LockKeyhole, LogOut, Mail,
+  Settings2, ShieldCheck, SlidersHorizontal,
 } from 'lucide-react'
 import { concepts, demoBrief, initialBrief } from './data'
 import type { Brief, Concept, Shot, Stage } from './types'
@@ -18,6 +19,8 @@ const stages: { id: Stage; label: string; helper: string }[] = [
 ]
 
 const stageIndex = (stage: Stage) => stages.findIndex((item) => item.id === stage)
+const AUTH_TOKEN_KEY = 'shop-director-session'
+const authApiUrl = import.meta.env.VITE_AUTH_API_URL?.replace(/\/$/, '')
 
 const buildShots = (brief: Brief): Shot[] => [
   { id:'s1', order:1, title:'建立场景', duration:4, scene:`从目标顾客的真实生活场景切入，引出${brief.product || '商品'}。`, camera:'中近景，固定机位后轻微推进', overlay:brief.goal, status:'ready', progress:0, retryCount:0 },
@@ -28,6 +31,80 @@ const buildShots = (brief: Brief): Shot[] => [
 ]
 
 function App() {
+  const [session, setSession] = useState(() => sessionStorage.getItem(AUTH_TOKEN_KEY) || '')
+
+  const enterStudio = (token: string) => {
+    sessionStorage.setItem(AUTH_TOKEN_KEY, token)
+    setSession(token)
+  }
+
+  const logout = () => {
+    sessionStorage.removeItem(AUTH_TOKEN_KEY)
+    setSession('')
+  }
+
+  return session
+    ? <StudioApp onLogout={logout} demoMode={session === 'local-demo'} />
+    : <LoginScreen onAuthenticated={enterStudio} />
+}
+
+function LoginScreen({ onAuthenticated }: { onAuthenticated: (token: string) => void }) {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!authApiUrl) return
+    setLoading(true)
+    setError('')
+    try {
+      const response = await fetch(`${authApiUrl}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      })
+      const data = await response.json()
+      if (!response.ok || !data.token) throw new Error(data.message || '账号或密码不正确')
+      onAuthenticated(data.token)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : '登录失败，请稍后重试')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return <main className="login-page">
+    <section className="login-story">
+      <div className="login-brand"><span><Film size={19} /></span><strong>小店导演</strong></div>
+      <div className="login-message">
+        <span className="login-kicker">AI VIDEO WORKSPACE</span>
+        <h1>让一个好想法，<br />成为一支好视频。</h1>
+        <p>从商品信息、创意方向到分镜与成片，在一个可控的导演工作流里完成。</p>
+      </div>
+      <div className="login-proof"><ShieldCheck size={17} /><span>模型密钥只保存在服务端，不会写入浏览器或公开仓库。</span></div>
+    </section>
+    <section className="login-panel">
+      <form className="login-card" onSubmit={submit}>
+        <div className="login-card-head"><span><LockKeyhole size={18} /></span><div><h2>登录工作台</h2><p>仅授权账号可以调用生成服务</p></div></div>
+        {authApiUrl ? <>
+          <label><span>账号</span><div className="login-input"><Mail size={15} /><input type="email" autoComplete="username" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="请输入授权邮箱" required /></div></label>
+          <label><span>密码</span><div className="login-input"><LockKeyhole size={15} /><input type={showPassword ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="请输入密码" required /><button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? '隐藏密码' : '显示密码'}>{showPassword ? <EyeOff size={15} /> : <Eye size={15} />}</button></div></label>
+          {error && <p className="login-error">{error}</p>}
+          <button className="login-submit" disabled={loading}>{loading ? <><LoaderCircle className="spin" size={16} />正在验证</> : <>进入工作台<ArrowRight size={16} /></>}</button>
+        </> : <>
+          <div className="auth-pending"><ShieldCheck size={20} /><strong>付费能力尚未开放</strong><p>当前版本没有配置模型 API，因此不会产生费用。服务端鉴权部署后，这里将启用你的专属账号。</p></div>
+          <button type="button" className="login-submit" onClick={() => onAuthenticated('local-demo')}>进入安全演示模式<ArrowRight size={16} /></button>
+        </>}
+        <p className="login-footnote">登录即表示你理解：生成任务将在确认预算后才会调用模型。</p>
+      </form>
+    </section>
+  </main>
+}
+
+function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boolean }) {
   const [stage, setStage] = useState<Stage>('brief')
   const [brief, setBrief] = useState<Brief>(initialBrief)
   const [selectedConcept, setSelectedConcept] = useState<Concept>(concepts[0])
@@ -130,14 +207,15 @@ function App() {
         </button>
         <div className="project-title">
           <span className="status-dot" />
-          <span>桂花拿铁 · 新品宣传</span>
+          <span>{brief.product ? `${brief.product} · 创作项目` : '未命名创作项目'}</span>
           <button aria-label="展开项目菜单"><ChevronDown size={15} /></button>
         </div>
         <div className="top-actions">
           <button className="top-tool" aria-label="生成历史"><History size={16} /><span>历史</span></button>
           <button className="top-tool" aria-label="通知"><Bell size={16} /></button>
           <button className="quiet-button" onClick={() => notify('草稿已保存')}><Save size={16} />保存草稿</button>
-          <span className="avatar">G</span>
+          {demoMode && <span className="demo-badge">安全演示</span>}
+          <button className="avatar" onClick={onLogout} aria-label="退出登录" title="退出登录"><LogOut size={14} /></button>
           <button className="icon-button mobile-menu" onClick={() => setMobileNav(true)} aria-label="打开步骤导航"><Menu size={19} /></button>
         </div>
       </header>
