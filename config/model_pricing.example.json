@@ -1,0 +1,41 @@
+{
+  "currency": "USD",
+  "captured_at": "2026-11-27T00:00:00+08:00",
+  "source": "https://open.higgsfield.ai/pricing?tab=videos",
+  "exchange_rate": {
+    "USD_CNY": 7.2,
+    "captured_at": "2026-11-27T00:00:00+08:00",
+    "note": "Example only; refresh before display or billing."
+  },
+  "models": {
+    "wan-3.0": {
+      "provider": "higgsfield",
+      "price_per_second": 0.038,
+      "min_duration_seconds": 2,
+      "max_duration_seconds": 30,
+      "enabled": true
+    },
+    "minimax-h3-lite": {
+      "provider": "higgsfield",
+      "price_per_second": 0.025,
+      "min_duration_seconds": 4,
+      "max_duration_seconds": 15,
+      "enabled": false
+    },
+    "magi-2": {
+      "provider": "higgsfield",
+      "price_per_second": 0.08,
+      "min_duration_seconds": 4,
+      "max_duration_seconds": 30,
+      "enabled": false
+    },
+    "seedance-2.5": {
+      "provider": "higgsfield",
+      "price_per_second_from": 0.118,
+      "min_duration_seconds": 4,
+      "max_duration_seconds": 30,
+      "enabled": false
+    }
+  }
+}
+
