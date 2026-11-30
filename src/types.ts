@@ -22,10 +22,16 @@ export type Brief = {
 
 export type Concept = {
   id: string
+  strategy: string
   title: string
   hook: string
   description: string
   mood: string
+  objective: string
+  platform: string
+  evidence: string
+  assets: string[]
+  beats: [string, string, string]
   duration: number
   cost: number
   risk: string
