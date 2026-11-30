@@ -132,7 +132,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
   const estimatedCost = useMemo(() => Number(shots.reduce((sum, shot) => sum + estimateShotCost(shot), 0).toFixed(2)), [shots])
   const completion = useMemo(() => shots.filter((shot) => shot.status === 'review').length, [shots])
   const hasBrief = Boolean(brief.product.trim() || brief.goal.trim() || assets.length)
-  const briefReady = Boolean(brief.product.trim() && brief.goal.trim())
+  const briefReady = Boolean(brief.goal.trim() || assets.length)
   const conceptOptions = useMemo(() => buildConcepts(brief), [brief])
   const selectedConcept = conceptOptions.find((concept) => concept.id === selectedConceptId) || conceptOptions[0]
 
@@ -146,7 +146,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
 
   const goTo = (target: Stage) => {
     if (target !== 'brief' && !briefReady) {
-      notify('先填写推广商品和创作目标，再生成创意')
+      notify('先描述创作目标或上传商品素材')
       return
     }
     if (['storyboard', 'generate', 'export'].includes(target) && shots.length === 0) setShots(buildShots(brief, selectedConcept, assets.length))
@@ -158,7 +158,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
   const next = () => {
     const index = stageIndex(stage)
     if (stage === 'brief' && !briefReady) {
-      notify('请先填写推广商品和创作目标')
+      notify('请先描述创作目标或上传商品素材')
       return
     }
     if (stage === 'concept' && shots.length === 0) setShots(buildShots(brief, selectedConcept, assets.length))
@@ -196,14 +196,28 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
     }])
   }
 
-  const simulateGeneration = () => {
-    goTo('generate')
-    setShots((current) => current.map((shot) => ({ ...shot, status: 'queued', progress: 8 })))
-    shots.forEach((shot, index) => {
+  const simulateGeneration = (draft: Shot[] = shots) => {
+    setStage('generate')
+    setShots(draft.map((shot) => ({ ...shot, status: 'queued', progress: 8 })))
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+    draft.forEach((shot, index) => {
       const start = window.setTimeout(() => updateShot(shot.id, { status: 'generating', progress: 48 }), 500 + index * 500)
       const end = window.setTimeout(() => updateShot(shot.id, { status: 'review', progress: 100 }), 1900 + index * 650)
       timers.current.push(start, end)
     })
+  }
+
+  const runAgent = () => {
+    if (!briefReady) {
+      notify('请先说一句想做什么，或上传商品素材')
+      return
+    }
+    const inferredId = brief.price || brief.cta ? 'conversion' : brief.sellingPoint ? 'proof' : 'emotion'
+    const inferredConcept = conceptOptions.find((concept) => concept.id === inferredId) || conceptOptions[0]
+    const draft = buildShots(brief, inferredConcept, assets.length)
+    setSelectedConceptId(inferredConcept.id)
+    notify(`导演 Agent 已选择“${inferredConcept.strategy}”并开始制作`)
+    simulateGeneration(draft)
   }
 
   const retryShot = (id: string) => {
@@ -239,13 +253,14 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
 
       <aside className={`sidebar ${mobileNav ? 'open' : ''}`}>
         <div className="sidebar-head">
-          <span>制作进度</span>
+          <span>Agent 制作</span>
           <button className="icon-button mobile-menu" onClick={() => setMobileNav(false)} aria-label="关闭步骤导航"><X size={18} /></button>
         </div>
         <nav>
-          {stages.map((item, index) => {
+          {stages.filter((item) => ['brief', 'generate', 'export'].includes(item.id)).map((item, index) => {
             const current = stage === item.id
-            const complete = index < stageIndex(stage)
+            const mainOrder = ['brief', 'generate', 'export']
+            const complete = mainOrder.indexOf(item.id) < mainOrder.indexOf(stage)
             return (
               <button key={item.id} className={`stage-link ${current ? 'active' : ''}`} onClick={() => goTo(item.id)}>
                 <span className="stage-number">{complete ? <Check size={14} /> : index + 1}</span>
@@ -254,9 +269,14 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
             )
           })}
         </nav>
+        <div className="advanced-nav">
+          <span>需要时再调整</span>
+          <button className={stage === 'concept' ? 'active' : ''} onClick={() => goTo('concept')}><Sparkles size={14} />创意策略</button>
+          <button className={stage === 'storyboard' ? 'active' : ''} onClick={() => goTo('storyboard')}><Film size={14} />分镜与字幕</button>
+        </div>
         <div className="sidebar-note">
-          <span>导演提示</span>
-          <p>先确认卖点与行动目标，再决定镜头。漂亮不是唯一标准，信息准确才能发布。</p>
+          <span>默认自动完成</span>
+          <p>Agent 会选择策略、规划镜头并分配生成工具。只有价格、事实和预算需要你最终确认。</p>
         </div>
       </aside>
       {mobileNav && <button className="scrim" onClick={() => setMobileNav(false)} aria-label="关闭导航遮罩" />}
@@ -265,7 +285,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
         {stage === 'brief' && <BriefStep brief={brief} setBrief={setBrief} assets={assets} setAssets={setAssets} handleAssets={handleAssets} videoSettings={videoSettings} hasBrief={hasBrief} />}
         {stage === 'concept' && <ConceptStep brief={brief} concepts={conceptOptions} selected={selectedConcept} onSelect={(concept) => { setSelectedConceptId(concept.id); setShots([]) }} onRefresh={() => { setSelectedConceptId('emotion'); setShots([]); notify('已根据当前商品信息更新三套方向') }} />}
         {stage === 'storyboard' && <StoryboardStep shots={shots} updateShot={updateShot} removeShot={removeShot} addShot={addShot} totalDuration={totalDuration} />}
-        {stage === 'generate' && <GenerateStep shots={shots} retryShot={retryShot} completion={completion} />}
+        {stage === 'generate' && <GenerateStep shots={shots} retryShot={retryShot} completion={completion} concept={selectedConcept} onEditConcept={() => goTo('concept')} onEditStoryboard={() => goTo('storyboard')} />}
         {stage === 'export' && <ExportStep brief={brief} shots={shots} totalDuration={totalDuration} notify={notify} videoSettings={videoSettings} />}
       </main>
 
@@ -301,16 +321,18 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
       </aside>
 
       <footer className="actionbar">
-        <button className="secondary-button" onClick={previous} disabled={stage === 'brief'}><ArrowLeft size={17} />上一步</button>
+        <button className="secondary-button" onClick={stage === 'generate' ? () => goTo('brief') : previous} disabled={stage === 'brief'}><ArrowLeft size={17} />{stage === 'generate' ? '修改需求' : '上一步'}</button>
         <span className="action-hint">{stages[stageIndex(stage)].helper}</span>
         {stage === 'storyboard' ? (
-          <button className="primary-button" onClick={simulateGeneration}><Sparkles size={17} />确认预算并生成</button>
+          <button className="primary-button" onClick={() => simulateGeneration()}><Sparkles size={17} />确认预算并生成</button>
         ) : stage === 'generate' ? (
           <button className="primary-button" onClick={() => goTo('export')} disabled={completion < shots.length}><Film size={17} />合成预览</button>
         ) : stage === 'export' ? (
           <button className="primary-button" onClick={() => notify('演示版已准备导出')}><Download size={17} />导出 MP4</button>
+        ) : stage === 'brief' ? (
+          <button className="primary-button agent-launch" onClick={runAgent} disabled={!briefReady}><Sparkles size={17} />交给 Agent 自动制作</button>
         ) : (
-          <button className="primary-button" onClick={next} disabled={stage === 'brief' && !briefReady}>{stage === 'brief' ? '生成创意方向' : '使用这个方向'}<ArrowRight size={17} /></button>
+          <button className="primary-button" onClick={next}>保存调整并继续<ArrowRight size={17} /></button>
         )}
       </footer>
       {toast && <div className="toast"><Check size={16} />{toast}</div>}
@@ -329,7 +351,7 @@ function BriefStep({ brief, setBrief, assets, setAssets, handleAssets, videoSett
   const field = (key: keyof Brief, value: string) => setBrief({ ...brief, [key]: value })
   return <section className="brief-stage">
     <div className="brief-copy-panel">
-      <StepHeading kicker="AI 创意导演" title="把想法变成一支能卖货的短视频" copy="上传真实商品，说明目标，其余交给导演工作流。你始终可以修改创意、分镜和最终字幕。" />
+      <StepHeading kicker="AI 创意导演" title="上传商品，说一句想法，直接等成片。" copy="Agent 会自动理解商品、选择创意、规划分镜并调用生成工具。创意和分镜仍可在需要时展开修改。" />
       <div className="prompt-composer">
         <div className="prompt-head"><span><Sparkles size={14} />创作意图</span><small>支持自然语言</small></div>
         <textarea rows={4} value={brief.goal} onChange={(e) => field('goal', e.target.value)} placeholder="例如：为新品桂花拿铁制作一支秋日氛围短片，突出真桂花和到店优惠……" />
@@ -343,7 +365,9 @@ function BriefStep({ brief, setBrief, assets, setAssets, handleAssets, videoSett
       </div>
       <div className="canvas-caption"><span className="live-dot" />画布预览</div>
     </div>
-    <div className="brief-fields-panel">
+    <details className="brief-details">
+      <summary><span>补充商品信息</span><small>可选 · 有助于提高准确性</small><ChevronDown size={15} /></summary>
+      <div className="brief-fields-panel">
       <div className="panel-heading"><span>商品信息</span><small>用于生成脚本与字幕</small></div>
       <div className="form-grid">
       <label><span>品牌或小店名称</span><input placeholder="例如：转角咖啡" value={brief.brand} onChange={(e) => field('brand', e.target.value)} /></label>
@@ -353,7 +377,8 @@ function BriefStep({ brief, setBrief, assets, setAssets, handleAssets, videoSett
       <label><span>价格或活动</span><input placeholder="例如：新品价 ¥19.9" value={brief.price} onChange={(e) => field('price', e.target.value)} /></label>
       <label><span>看完希望顾客做什么</span><input placeholder="例如：本周到店尝鲜" value={brief.cta} onChange={(e) => field('cta', e.target.value)} /></label>
       </div>
-    </div>
+      </div>
+    </details>
     <div className="asset-section brief-assets">
       <div><h2>真实素材</h2><p>上传商品、门店或品牌素材。演示阶段保存在当前浏览器，不会上传服务器。</p></div>
       <div className="asset-grid">
@@ -446,9 +471,26 @@ function StoryboardStep({ shots, updateShot, removeShot, addShot, totalDuration 
   </section>
 }
 
-function GenerateStep({ shots, retryShot, completion }: { shots: Shot[]; retryShot: (id: string) => void; completion: number }) {
+function GenerateStep({ shots, retryShot, completion, concept, onEditConcept, onEditStoryboard }: {
+  shots: Shot[]; retryShot: (id: string) => void; completion: number; concept: Concept;
+  onEditConcept: () => void; onEditStoryboard: () => void
+}) {
   return <section>
-    <StepHeading kicker="模拟生成队列" title={completion === shots.length ? '镜头已经到齐。' : '片场正在工作。'} copy="当前阶段不调用付费模型，使用真实任务状态模拟。下一阶段会将相同界面连接到视频API。" />
+    <StepHeading kicker="导演 Agent" title={completion === shots.length ? '初版成片已经准备好。' : '你可以先离开，Agent 正在制作。'} copy="Agent 已完成策略选择、分镜规划与工具分配。当前版本模拟 API 任务；接入服务端后，这里会依次调用语言模型、视频模型与合成工具。" />
+    <div className="agent-plan">
+      <div className="agent-plan-head"><span><Sparkles size={15} />本次自动决策</span><small>可解释、可修改</small></div>
+      <div className="agent-plan-grid">
+        <div><small>传播策略</small><strong>{concept.strategy}</strong><button onClick={onEditConcept}>调整</button></div>
+        <div><small>分镜方案</small><strong>{shots.length} 镜 · {shots.reduce((sum, shot) => sum + shot.duration, 0)} 秒</strong><button onClick={onEditStoryboard}>展开</button></div>
+        <div><small>工具编排</small><strong>文本规划 → 视频生成 → FFmpeg</strong><span>自动路由</span></div>
+      </div>
+    </div>
+    <div className="agent-trace" aria-label="Agent执行过程">
+      <span className="done"><Check size={13} />理解商品与目标</span>
+      <span className="done"><Check size={13} />选择创意策略</span>
+      <span className="done"><Check size={13} />生成并校验分镜</span>
+      <span className={completion === shots.length ? 'done' : 'running'}>{completion === shots.length ? <Check size={13} /> : <LoaderCircle className="spin" size={13} />}生成镜头与合成</span>
+    </div>
     <div className="generation-summary"><div><strong>{completion}/{shots.length}</strong><span>镜头完成</span></div><div className="overall-progress"><span style={{ width: `${completion / shots.length * 100}%` }} /></div><small>模拟任务 · 不产生费用</small></div>
     <div className="job-list">
       {shots.map((shot) => <article key={shot.id} className="job-row">
