@@ -36,9 +36,11 @@ def login(payload: AuthLogin) -> AuthToken:
 @app.post("/api/projects", response_model=ProjectResponse, status_code=201)
 def create_project(payload: ProjectCreate, _: str = Depends(require_auth)) -> ProjectResponse:
     project = store.create_project(payload.brief, payload.asset_count)
+    api_key = settings.groq_api_key if settings.director_provider == "groq" else settings.openai_api_key
     plan = create_plan(payload.brief, payload.asset_count, settings.director_provider,
-                       model=settings.director_model, api_key=settings.openai_api_key,
-                       fallback_to_mock=settings.director_fallback_to_mock)
+                       model=settings.director_model, api_key=api_key,
+                       fallback_to_mock=settings.director_fallback_to_mock,
+                       groq_base_url=settings.groq_base_url)
     return store.save_plan(project.id, plan)
 
 
@@ -55,9 +57,11 @@ def plan_project(project_id: str, _: str = Depends(require_auth)) -> PlanRespons
     project = store.projects.get(project_id)
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
+    api_key = settings.groq_api_key if settings.director_provider == "groq" else settings.openai_api_key
     plan = create_plan(project.brief, project.asset_count, settings.director_provider,
-                       model=settings.director_model, api_key=settings.openai_api_key,
-                       fallback_to_mock=settings.director_fallback_to_mock)
+                       model=settings.director_model, api_key=api_key,
+                       fallback_to_mock=settings.director_fallback_to_mock,
+                       groq_base_url=settings.groq_base_url)
     store.save_plan(project_id, plan)
     return plan
 
