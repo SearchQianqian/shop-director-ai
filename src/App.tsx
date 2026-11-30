@@ -382,7 +382,7 @@ function ConceptStep({ brief, concepts, selected, onSelect, onRefresh }: {
     <div className="concept-list">
       {concepts.map((concept) => {
         const active = selected.id === concept.id
-        return <button key={concept.id} className={`concept-card concept-${concept.id} ${active ? 'selected' : ''}`} onClick={() => onSelect(concept)} aria-pressed={active}>
+        return <button key={concept.id} className={`concept-card concept-strategy-${concept.id} ${active ? 'selected' : ''}`} onClick={() => onSelect(concept)} aria-pressed={active}>
           <div className="concept-card-top"><span className="strategy-label">{concept.strategy}</span><span className="radio-mark">{active && <Check size={15} />}</span></div>
           <div className="concept-body"><h2>{concept.title}</h2><blockquote>“{concept.hook}”</blockquote><p>{concept.description}</p></div>
           <div className="concept-outcome"><Target size={14} /><span><small>主要作用</small><strong>{concept.objective}</strong></span></div>
@@ -393,7 +393,7 @@ function ConceptStep({ brief, concepts, selected, onSelect, onRefresh }: {
       })}
     </div>
 
-    <article className={`concept-decision concept-${selected.id}`}>
+    <article className={`concept-decision concept-strategy-${selected.id}`}>
       <div className="decision-summary">
         <span>当前选择</span><h3>{selected.strategy}</h3><p>{selected.mood}</p>
       </div>
@@ -415,6 +415,7 @@ function StoryboardStep({ shots, updateShot, removeShot, addShot, totalDuration 
 
   return <section className="storyboard-stage">
     <StepHeading kicker="可审核分镜" title="每一镜，都要有拍它的理由。" copy={`当前 ${shots.length} 个镜头，共 ${totalDuration} 秒。先核对卖点、素材和风险，再把预算交给模型。`} />
+    <div className="draft-origin"><Sparkles size={14} /><span><strong>规则草案（演示）</strong>当前由商品信息与所选创意自动生成，不是用户逐项填写，也尚未调用大模型；所有字段均可编辑。</span></div>
     <div className="evidence-dashboard">
       <div><FileCheck2 size={16} /><span><small>卖点覆盖</small><strong>{covered} / {shots.length} 镜有依据</strong></span></div>
       <div><Link2 size={16} /><span><small>素材就绪</small><strong>{readyAssets} / {shots.length} 镜已绑定</strong></span></div>
