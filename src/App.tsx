@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import { concepts, initialBrief, initialShots } from './data'
 import type { Brief, Concept, Shot, Stage } from './types'
+import type { VideoSettings } from './types'
 
 const stages: { id: Stage; label: string; helper: string }[] = [
   { id: 'brief', label: '说清想法', helper: '商品与目标' },
@@ -26,6 +27,11 @@ function App() {
   const [assets, setAssets] = useState<string[]>([])
   const [mobileNav, setMobileNav] = useState(false)
   const [toast, setToast] = useState('')
+  const [advancedOpen, setAdvancedOpen] = useState(false)
+  const [videoSettings, setVideoSettings] = useState<VideoSettings>({
+    aspectRatio: '9:16', resolution: '1080P', frameRate: 30,
+    targetDuration: '自动', quality: '高清', codec: 'H.264',
+  })
   const timers = useRef<number[]>([])
 
   const totalDuration = useMemo(() => shots.reduce((sum, shot) => sum + shot.duration, 0), [shots])
@@ -145,16 +151,29 @@ function App() {
       {mobileNav && <button className="scrim" onClick={() => setMobileNav(false)} aria-label="关闭导航遮罩" />}
 
       <main className="workspace">
-        {stage === 'brief' && <BriefStep brief={brief} setBrief={setBrief} assets={assets} setAssets={setAssets} handleAssets={handleAssets} />}
+        {stage === 'brief' && <BriefStep brief={brief} setBrief={setBrief} assets={assets} setAssets={setAssets} handleAssets={handleAssets} videoSettings={videoSettings} />}
         {stage === 'concept' && <ConceptStep selected={selectedConcept} onSelect={setSelectedConcept} />}
         {stage === 'storyboard' && <StoryboardStep shots={shots} updateShot={updateShot} removeShot={removeShot} addShot={addShot} totalDuration={totalDuration} />}
         {stage === 'generate' && <GenerateStep shots={shots} retryShot={retryShot} completion={completion} />}
-        {stage === 'export' && <ExportStep brief={brief} shots={shots} totalDuration={totalDuration} notify={notify} />}
+        {stage === 'export' && <ExportStep brief={brief} shots={shots} totalDuration={totalDuration} notify={notify} videoSettings={videoSettings} />}
       </main>
 
       <aside className="inspector">
         <div className="inspector-title"><span><SlidersHorizontal size={15} />生成设置</span><button aria-label="设置"><Settings2 size={15} /></button></div>
         <div className="model-select"><small>视频模型</small><strong>Director Mock v0.1</strong><span>演示模式</span></div>
+        <div className="settings-group">
+          <span className="inspector-label">创作设置</span>
+          <label><span>画幅</span><select value={videoSettings.aspectRatio} onChange={(e) => setVideoSettings({ ...videoSettings, aspectRatio: e.target.value as VideoSettings['aspectRatio'] })}><option>9:16</option><option>16:9</option><option>1:1</option></select></label>
+          <label><span>目标时长</span><select value={videoSettings.targetDuration} onChange={(e) => setVideoSettings({ ...videoSettings, targetDuration: e.target.value as VideoSettings['targetDuration'] })}><option>自动</option><option>15 秒</option><option>20 秒</option><option>30 秒</option></select></label>
+        </div>
+        <button className={`advanced-trigger ${advancedOpen ? 'open' : ''}`} onClick={() => setAdvancedOpen(!advancedOpen)}><span>高级导出设置</span><ChevronDown size={14} /></button>
+        {advancedOpen && <div className="settings-group advanced-settings">
+          <label><span>分辨率</span><select value={videoSettings.resolution} onChange={(e) => setVideoSettings({ ...videoSettings, resolution: e.target.value as VideoSettings['resolution'] })}><option>720P</option><option>1080P</option><option>2K</option></select></label>
+          <label><span>帧率</span><select value={videoSettings.frameRate} onChange={(e) => setVideoSettings({ ...videoSettings, frameRate: Number(e.target.value) as VideoSettings['frameRate'] })}><option value="24">24 FPS</option><option value="25">25 FPS</option><option value="30">30 FPS</option><option value="60">60 FPS</option></select></label>
+          <label><span>质量</span><select value={videoSettings.quality} onChange={(e) => setVideoSettings({ ...videoSettings, quality: e.target.value as VideoSettings['quality'] })}><option>标准</option><option>高清</option></select></label>
+          <label><span>编码</span><select value={videoSettings.codec} onChange={(e) => setVideoSettings({ ...videoSettings, codec: e.target.value as VideoSettings['codec'] })}><option>H.264</option><option>H.265</option></select></label>
+          <p className="settings-note">分辨率与帧率由合成层处理，不改变原始模型画质。60 FPS 会增加处理时间。</p>
+        </div>}
         <div className="inspector-block">
           <span className="inspector-label">本次制作</span>
           <div className="metric-row"><span><Clock3 size={15} />总时长</span><strong>{totalDuration} 秒</strong></div>
@@ -192,9 +211,9 @@ function StepHeading({ kicker, title, copy }: { kicker: string; title: string; c
   return <div className="step-heading"><span>{kicker}</span><h1>{title}</h1><p>{copy}</p></div>
 }
 
-function BriefStep({ brief, setBrief, assets, setAssets, handleAssets }: {
+function BriefStep({ brief, setBrief, assets, setAssets, handleAssets, videoSettings }: {
   brief: Brief; setBrief: (value: Brief) => void; assets: string[]; setAssets: (value: string[]) => void;
-  handleAssets: (files: FileList | null) => void
+  handleAssets: (files: FileList | null) => void; videoSettings: VideoSettings
 }) {
   const field = (key: keyof Brief, value: string) => setBrief({ ...brief, [key]: value })
   return <section className="brief-stage">
@@ -207,7 +226,7 @@ function BriefStep({ brief, setBrief, assets, setAssets, handleAssets }: {
       </div>
     </div>
     <div className="brief-live-preview" aria-label="创意画布预览">
-      <div className="canvas-toolbar"><span>9:16</span><span>1080P</span><button><MoreHorizontal size={17} /></button></div>
+      <div className="canvas-toolbar"><span>{videoSettings.aspectRatio}</span><span>{videoSettings.resolution}</span><span>{videoSettings.frameRate} FPS</span><button><MoreHorizontal size={17} /></button></div>
       <div className="canvas-phone">
         <div className="canvas-glow" />
         <div className="canvas-cup"><span /></div>
@@ -289,7 +308,7 @@ function GenerateStep({ shots, retryShot, completion }: { shots: Shot[]; retrySh
   </section>
 }
 
-function ExportStep({ brief, shots, totalDuration, notify }: { brief: Brief; shots: Shot[]; totalDuration: number; notify: (message: string) => void }) {
+function ExportStep({ brief, shots, totalDuration, notify, videoSettings }: { brief: Brief; shots: Shot[]; totalDuration: number; notify: (message: string) => void; videoSettings: VideoSettings }) {
   const [playing, setPlaying] = useState(false)
   return <section>
     <StepHeading kicker="成片预览" title="交付前，再看最后一遍。" copy="这一页模拟云端FFmpeg合成结果。视频API接入后，画面会替换为真实镜头，文字与Logo仍由合成层准确处理。" />
@@ -301,7 +320,7 @@ function ExportStep({ brief, shots, totalDuration, notify }: { brief: Brief; sho
         <div className="preview-timeline"><span className={playing ? 'animate' : ''} /></div>
       </div>
       <div className="export-panel">
-        <div className="delivery-card"><span>输出规格</span><dl><div><dt>画幅</dt><dd>9:16 竖屏</dd></div><div><dt>时长</dt><dd>{totalDuration} 秒</dd></div><div><dt>编码</dt><dd>H.264 · MP4</dd></div><div><dt>分辨率</dt><dd>1080 × 1920</dd></div></dl></div>
+        <div className="delivery-card"><span>输出规格</span><dl><div><dt>画幅</dt><dd>{videoSettings.aspectRatio}</dd></div><div><dt>时长</dt><dd>{totalDuration} 秒</dd></div><div><dt>分辨率</dt><dd>{videoSettings.resolution}</dd></div><div><dt>帧率</dt><dd>{videoSettings.frameRate} FPS</dd></div><div><dt>编码</dt><dd>{videoSettings.codec} · MP4</dd></div><div><dt>质量</dt><dd>{videoSettings.quality}</dd></div></dl><p className="delivery-note">画幅影响生成构图；分辨率、帧率和编码在云端 FFmpeg 合成阶段处理。</p></div>
         <div className="checklist"><span>发布前检查</span>{['商品与品牌一致', '价格与活动准确', '字幕在安全区域', '音乐版权已确认'].map((item) => <label key={item}><input type="checkbox" defaultChecked /><span><Check size={13} /></span>{item}</label>)}</div>
         <button className="wide-secondary" onClick={() => notify('已创建一个可修改的副本')}><Pencil size={15} />返回修改分镜</button>
       </div>
