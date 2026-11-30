@@ -20,3 +20,8 @@ def test_openai_configuration_can_fall_back_without_key() -> None:
     plan = create_plan(BriefInput(product="测试商品"), 0, "openai", api_key="", fallback_to_mock=True)
     assert plan.planner_provider == "mock-fallback"
 
+
+def test_groq_configuration_can_fall_back_without_key() -> None:
+    plan = create_plan(BriefInput(product="测试商品"), 0, "groq", api_key="", fallback_to_mock=True)
+    assert plan.planner_provider == "mock-fallback"
+
