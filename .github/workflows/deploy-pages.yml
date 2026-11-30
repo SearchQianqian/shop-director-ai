@@ -19,6 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       VITE_API_BASE_URL: https://shop-director-ai-api-qianqian.onrender.com
+      VITE_AUTH_API_URL: https://shop-director-ai-api-qianqian.onrender.com
     steps:
       - name: Checkout
         uses: actions/checkout@v4
