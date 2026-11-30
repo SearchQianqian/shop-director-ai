@@ -38,6 +38,8 @@ export type Concept = {
 }
 
 export type ShotStatus = 'ready' | 'queued' | 'generating' | 'review' | 'retry'
+export type GenerationMethod = '文生视频' | '图生视频' | '真实素材运镜' | '确定性合成'
+export type RiskLevel = '低' | '中' | '高'
 
 export type Shot = {
   id: string
@@ -47,6 +49,12 @@ export type Shot = {
   scene: string
   camera: string
   overlay: string
+  purpose: string
+  evidence: string
+  source: string
+  generationMethod: GenerationMethod
+  riskLevel: RiskLevel
+  riskNote: string
   status: ShotStatus
   progress: number
   retryCount: number
