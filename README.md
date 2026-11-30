@@ -75,6 +75,10 @@ pnpm build
 `PlanResponse` 不变。视频 Provider 当前由内存任务模拟，后续替换为 Seedance
 创建任务与 Webhook 回调。线上部署时在前端设置 `VITE_API_BASE_URL`，模型密钥只保存在后端环境变量中。
 
+### Render 部署
+
+仓库根目录的 `render.yaml` 定义了 FastAPI Web Service。Render 连接本仓库后可直接按 Blueprint 部署，健康检查为 `/health`，允许的线上前端来源为 GitHub Pages。部署完成后，将服务地址写入 GitHub Pages 构建环境中的 `VITE_API_BASE_URL` 即可连接真实后端。
+
 ## 产品主张
 
 小店导演不是“再做一个文生视频输入框”，而是把商家的业务目标翻译成可执行的创作流程：

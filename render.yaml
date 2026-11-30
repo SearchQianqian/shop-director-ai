@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: shop-director-ai-api-qianqian
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: ALLOWED_ORIGINS
+        value: https://searchqianqian.github.io
+      - key: DIRECTOR_PROVIDER
+        value: mock
+      - key: VIDEO_PROVIDER
+        value: mock
