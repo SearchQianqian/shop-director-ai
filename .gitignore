@@ -14,4 +14,7 @@ __pycache__/
 *.mp3
 uploads/
 outputs/
+*.tsbuildinfo
+vite.config.js
+vite.config.d.ts
 
