@@ -1,4 +1,4 @@
-import type { Brief, Concept, Shot } from './types'
+import type { Brief, Concept } from './types'
 
 export const initialBrief: Brief = {
   brand: '',
@@ -22,68 +22,40 @@ export const demoBrief: Brief = {
   style: '真实探店 · 克制氛围感',
 }
 
-export const concepts: Concept[] = [
-  {
-    id: 'pause',
-    title: '午后十五秒小逃离',
-    hook: '把工作日的疲惫，切成一杯桂花香。',
-    description: '从电脑屏幕的冷光切入门店暖光，用一杯咖啡完成情绪转场。',
-    mood: '真实、温暖、轻叙事',
-    duration: 18,
-    cost: 4.25,
-    risk: '人物动作建议保持简单',
-  },
-  {
-    id: 'craft',
-    title: '一杯秋天的制作现场',
-    hook: '桂花蜜落下的三秒，就是秋天开始的地方。',
-    description: '以制作过程为主线，突出原料、手作与咖啡细节。',
-    mood: '微距、手作、食欲感',
-    duration: 16,
-    cost: 3.68,
-    risk: '液体细节需要重点复核',
-  },
-  {
-    id: 'offer',
-    title: '附近上班族的限时暗号',
-    hook: '下班前，把这杯十九块九留给自己。',
-    description: '直接表达价格和到店权益，节奏更快，适合团购与门店引流。',
-    mood: '直接、明快、促销型',
-    duration: 15,
-    cost: 3.42,
-    risk: '价格文字需后期准确叠加',
-  },
-]
+export const buildConcepts = (brief: Brief): Concept[] => {
+  const product = brief.product || '这件商品'
+  const audience = brief.audience || '目标顾客'
+  const evidence = brief.sellingPoint || '核心商品卖点'
+  const offer = brief.price || '本期活动'
+  const action = brief.cta || '立即了解或到店体验'
 
-export const initialShots: Shot[] = [
-  {
-    id: 's1', order: 1, title: '工作暂停键', duration: 4,
-    scene: '午后办公桌，屏幕冷光，手合上电脑。',
-    camera: '中近景，固定机位后轻微推进', overlay: '给午后一个暂停键',
-    status: 'ready', progress: 0, retryCount: 0,
-  },
-  {
-    id: 's2', order: 2, title: '推门入秋', duration: 4,
-    scene: '推开咖啡店门，暖光与木质空间出现。',
-    camera: '第一人称跟随，慢速前移', overlay: '',
-    status: 'ready', progress: 0, retryCount: 0,
-  },
-  {
-    id: 's3', order: 3, title: '桂花落入咖啡', duration: 5,
-    scene: '桂花蜜落入拿铁，奶泡与桂花细节清晰。',
-    camera: '微距俯拍，慢动作', overlay: '真桂花蜜 · 低甜',
-    status: 'ready', progress: 0, retryCount: 0,
-  },
-  {
-    id: 's4', order: 4, title: '一口松弛', duration: 3,
-    scene: '窗边端起桂花拿铁，秋日光线落在杯沿。',
-    camera: '侧面近景，轻微环绕', overlay: '',
-    status: 'ready', progress: 0, retryCount: 0,
-  },
-  {
-    id: 's5', order: 5, title: '到店行动', duration: 3,
-    scene: '真实商品静物与门店桌面，保留干净留白。',
-    camera: '静态产品特写', overlay: '新品价 ¥19.9｜本周到店',
-    status: 'ready', progress: 0, retryCount: 0,
-  },
-]
+  return [
+    {
+      id: 'emotion', strategy: '氛围种草', title: `让${product}成为一个想靠近的瞬间`,
+      hook: `${audience}需要的，也许不是更多选择，而是一个刚好的停顿。`,
+      description: `从顾客熟悉的生活状态切入，让${product}自然成为情绪转折，而不是直接叫卖。`,
+      mood: brief.style || '真实、克制、轻叙事', objective: '先建立记忆与好感', platform: '抖音 / 小红书',
+      evidence, assets: ['商品正面图', '真实使用场景', '门店或品牌环境'],
+      beats: ['生活状态制造共鸣', `${product}进入画面并改变情绪`, `${action}，轻量收尾`],
+      duration: 18, cost: 4.25, risk: '依赖场景氛围，商品露出不能太晚',
+    },
+    {
+      id: 'proof', strategy: '卖点证明', title: `把${product}的好，拍出看得见的证据`,
+      hook: `${evidence}，不只写在文案里，要让顾客亲眼看到。`,
+      description: `用制作、材质和细节镜头证明核心卖点，减少空泛形容，强化商品可信度。`,
+      mood: '微距、真实、细节驱动', objective: '建立信任并解释购买理由', platform: '商品页 / 信息流',
+      evidence, assets: ['商品细节图', '原料或制作过程', '品牌包装与Logo'],
+      beats: ['三秒提出商品差异', `用细节证明“${evidence}”`, `${offer}与行动指引准确叠加`],
+      duration: 16, cost: 3.68, risk: '微距生成容易改变材质，需要真实素材约束',
+    },
+    {
+      id: 'conversion', strategy: '到店转化', title: `把${offer}，变成今天行动的理由`,
+      hook: `${audience}，今天可以用更直接的方式认识${product}。`,
+      description: `更早展示商品、权益和行动路径，用快节奏信息结构推动到店或下单。`,
+      mood: '清晰、明快、转化优先', objective: '缩短决策并推动立即行动', platform: '本地生活 / 团购页',
+      evidence: `${evidence}；${offer}`, assets: ['商品主图', '价格或活动凭证', '门店位置或购买路径'],
+      beats: [`首屏出现${product}与${offer}`, `快速说明${evidence}`, `${action}，明确结束`],
+      duration: 15, cost: 3.42, risk: '价格和活动必须使用后期字幕，禁止模型直接生成',
+    },
+  ]
+}
