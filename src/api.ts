@@ -25,9 +25,13 @@ export type JobResponse = {
 }
 
 const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
+  const token = sessionStorage.getItem('shop-director-session')
+  const headers = new Headers(init?.headers)
+  headers.set('Content-Type', 'application/json')
+  if (token && token !== 'local-demo') headers.set('Authorization', `Bearer ${token}`)
   const response = await fetch(`${apiBase}${path}`, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...init?.headers },
+    headers,
   })
   if (!response.ok) throw new Error(`API ${response.status}`)
   return response.json() as Promise<T>

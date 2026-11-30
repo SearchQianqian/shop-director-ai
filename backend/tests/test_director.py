@@ -15,3 +15,8 @@ def test_missing_product_asset_is_high_risk() -> None:
     assert plan.strategy_id == "emotion"
     assert plan.shots[1].risk_level == "高"
 
+
+def test_openai_configuration_can_fall_back_without_key() -> None:
+    plan = create_plan(BriefInput(product="测试商品"), 0, "openai", api_key="", fallback_to_mock=True)
+    assert plan.planner_provider == "mock-fallback"
+

@@ -1,9 +1,10 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
+from .auth import issue_token, require_auth, validate_credentials
 from .director import create_plan
-from .schemas import AssetCreate, JobResponse, PlanResponse, ProjectCreate, ProjectResponse
+from .schemas import AuthLogin, AuthToken, AssetCreate, JobResponse, PlanResponse, ProjectCreate, ProjectResponse
 from .store import store
 
 
@@ -19,15 +20,30 @@ def health() -> dict[str, str]:
             "video_provider": settings.video_provider}
 
 
+@app.get("/auth/status")
+def auth_status() -> dict[str, bool]:
+    return {"required": settings.auth_required}
+
+
+@app.post("/auth/login", response_model=AuthToken)
+def login(payload: AuthLogin) -> AuthToken:
+    if not validate_credentials(payload.email, payload.password):
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+    token, expires_in = issue_token(payload.email)
+    return AuthToken(token=token, expires_in=expires_in)
+
+
 @app.post("/api/projects", response_model=ProjectResponse, status_code=201)
-def create_project(payload: ProjectCreate) -> ProjectResponse:
+def create_project(payload: ProjectCreate, _: str = Depends(require_auth)) -> ProjectResponse:
     project = store.create_project(payload.brief, payload.asset_count)
-    plan = create_plan(payload.brief, payload.asset_count, settings.director_provider)
+    plan = create_plan(payload.brief, payload.asset_count, settings.director_provider,
+                       model=settings.director_model, api_key=settings.openai_api_key,
+                       fallback_to_mock=settings.director_fallback_to_mock)
     return store.save_plan(project.id, plan)
 
 
 @app.get("/api/projects/{project_id}", response_model=ProjectResponse)
-def get_project(project_id: str) -> ProjectResponse:
+def get_project(project_id: str, _: str = Depends(require_auth)) -> ProjectResponse:
     project = store.projects.get(project_id)
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
@@ -35,24 +51,26 @@ def get_project(project_id: str) -> ProjectResponse:
 
 
 @app.post("/api/projects/{project_id}/plan", response_model=PlanResponse)
-def plan_project(project_id: str) -> PlanResponse:
+def plan_project(project_id: str, _: str = Depends(require_auth)) -> PlanResponse:
     project = store.projects.get(project_id)
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
-    plan = create_plan(project.brief, project.asset_count, settings.director_provider)
+    plan = create_plan(project.brief, project.asset_count, settings.director_provider,
+                       model=settings.director_model, api_key=settings.openai_api_key,
+                       fallback_to_mock=settings.director_fallback_to_mock)
     store.save_plan(project_id, plan)
     return plan
 
 
 @app.post("/api/projects/{project_id}/assets", status_code=201)
-def register_asset(project_id: str, asset: AssetCreate) -> dict[str, str | int]:
+def register_asset(project_id: str, asset: AssetCreate, _: str = Depends(require_auth)) -> dict[str, str | int]:
     if project_id not in store.projects:
         raise HTTPException(status_code=404, detail="Project not found")
     return {"id": f"asset_{project_id}_{asset.filename}", "filename": asset.filename, "size_bytes": asset.size_bytes}
 
 
 @app.post("/api/projects/{project_id}/generate", response_model=JobResponse, status_code=202)
-def generate_project(project_id: str) -> JobResponse:
+def generate_project(project_id: str, _: str = Depends(require_auth)) -> JobResponse:
     project = store.projects.get(project_id)
     if not project:
         raise HTTPException(status_code=404, detail="Project not found")
@@ -62,7 +80,7 @@ def generate_project(project_id: str) -> JobResponse:
 
 
 @app.get("/api/jobs/{job_id}", response_model=JobResponse)
-def get_job(job_id: str) -> JobResponse:
+def get_job(job_id: str, _: str = Depends(require_auth)) -> JobResponse:
     if job_id not in store.jobs:
         raise HTTPException(status_code=404, detail="Job not found")
     return store.get_job(job_id)

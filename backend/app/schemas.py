@@ -20,6 +20,16 @@ class ProjectCreate(BaseModel):
     asset_count: int = Field(default=0, ge=0, le=10)
 
 
+class AuthLogin(BaseModel):
+    email: str
+    password: str
+
+
+class AuthToken(BaseModel):
+    token: str
+    expires_in: int
+
+
 class AssetCreate(BaseModel):
     filename: str
     content_type: str = "image/jpeg"
