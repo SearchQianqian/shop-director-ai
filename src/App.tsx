@@ -4,9 +4,10 @@ import {
   Download, Film, ImagePlus, LoaderCircle, Menu, MoreHorizontal, Pencil,
   Play, Plus, RefreshCw, Save, Sparkles, Trash2, Upload, X,
   Bell, Eye, EyeOff, History, Layers3, LockKeyhole, LogOut, Mail,
-  Settings2, ShieldCheck, SlidersHorizontal,
+  RefreshCcw, ScanSearch, Settings2, ShieldAlert, ShieldCheck,
+  SlidersHorizontal, Target,
 } from 'lucide-react'
-import { concepts, demoBrief, initialBrief } from './data'
+import { buildConcepts, demoBrief, initialBrief } from './data'
 import type { Brief, Concept, Shot, Stage } from './types'
 import type { VideoSettings } from './types'
 
@@ -22,12 +23,12 @@ const stageIndex = (stage: Stage) => stages.findIndex((item) => item.id === stag
 const AUTH_TOKEN_KEY = 'shop-director-session'
 const authApiUrl = import.meta.env.VITE_AUTH_API_URL?.replace(/\/$/, '')
 
-const buildShots = (brief: Brief): Shot[] => [
-  { id:'s1', order:1, title:'建立场景', duration:4, scene:`从目标顾客的真实生活场景切入，引出${brief.product || '商品'}。`, camera:'中近景，固定机位后轻微推进', overlay:brief.goal, status:'ready', progress:0, retryCount:0 },
+const buildShots = (brief: Brief, concept: Concept): Shot[] => [
+  { id:'s1', order:1, title:'建立场景', duration:4, scene:concept.beats[0], camera:'中近景，固定机位后轻微推进', overlay:concept.hook, status:'ready', progress:0, retryCount:0 },
   { id:'s2', order:2, title:'商品登场', duration:4, scene:`展示${brief.product || '商品'}的整体外观和使用环境。`, camera:'中景跟随，慢速前移', overlay:'', status:'ready', progress:0, retryCount:0 },
-  { id:'s3', order:3, title:'核心卖点', duration:5, scene:`用细节镜头突出：${brief.sellingPoint || '商品核心卖点'}。`, camera:'微距特写，轻微慢动作', overlay:brief.sellingPoint, status:'ready', progress:0, retryCount:0 },
+  { id:'s3', order:3, title:'核心卖点', duration:5, scene:concept.beats[1], camera:'微距特写，轻微慢动作', overlay:concept.evidence, status:'ready', progress:0, retryCount:0 },
   { id:'s4', order:4, title:'使用体验', duration:3, scene:`目标顾客自然体验${brief.product || '商品'}，呈现真实反馈。`, camera:'侧面近景，轻微环绕', overlay:'', status:'ready', progress:0, retryCount:0 },
-  { id:'s5', order:5, title:'行动收尾', duration:3, scene:'商品静物与品牌画面，保留干净字幕区域。', camera:'静态产品特写', overlay:[brief.price,brief.cta].filter(Boolean).join('｜'), status:'ready', progress:0, retryCount:0 },
+  { id:'s5', order:5, title:'行动收尾', duration:3, scene:concept.beats[2], camera:'静态产品特写', overlay:[brief.price,brief.cta].filter(Boolean).join('｜'), status:'ready', progress:0, retryCount:0 },
 ]
 
 function App() {
@@ -107,7 +108,7 @@ function LoginScreen({ onAuthenticated }: { onAuthenticated: (token: string) => 
 function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boolean }) {
   const [stage, setStage] = useState<Stage>('brief')
   const [brief, setBrief] = useState<Brief>(initialBrief)
-  const [selectedConcept, setSelectedConcept] = useState<Concept>(concepts[0])
+  const [selectedConceptId, setSelectedConceptId] = useState('emotion')
   const [shots, setShots] = useState<Shot[]>([])
   const [assets, setAssets] = useState<string[]>([])
   const [mobileNav, setMobileNav] = useState(false)
@@ -124,6 +125,8 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
   const completion = useMemo(() => shots.filter((shot) => shot.status === 'review').length, [shots])
   const hasBrief = Boolean(brief.product.trim() || brief.goal.trim() || assets.length)
   const briefReady = Boolean(brief.product.trim() && brief.goal.trim())
+  const conceptOptions = useMemo(() => buildConcepts(brief), [brief])
+  const selectedConcept = conceptOptions.find((concept) => concept.id === selectedConceptId) || conceptOptions[0]
 
   useEffect(() => () => timers.current.forEach(window.clearTimeout), [])
 
@@ -134,7 +137,11 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
   }
 
   const goTo = (target: Stage) => {
-    if (['storyboard', 'generate', 'export'].includes(target) && shots.length === 0) setShots(buildShots(brief))
+    if (target !== 'brief' && !briefReady) {
+      notify('先填写推广商品和创作目标，再生成创意')
+      return
+    }
+    if (['storyboard', 'generate', 'export'].includes(target) && shots.length === 0) setShots(buildShots(brief, selectedConcept))
     setStage(target)
     setMobileNav(false)
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -146,7 +153,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
       notify('请先填写推广商品和创作目标')
       return
     }
-    if (stage === 'concept' && shots.length === 0) setShots(buildShots(brief))
+    if (stage === 'concept' && shots.length === 0) setShots(buildShots(brief, selectedConcept))
     if (index < stages.length - 1) goTo(stages[index + 1].id)
   }
 
@@ -246,7 +253,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
 
       <main className="workspace">
         {stage === 'brief' && <BriefStep brief={brief} setBrief={setBrief} assets={assets} setAssets={setAssets} handleAssets={handleAssets} videoSettings={videoSettings} hasBrief={hasBrief} />}
-        {stage === 'concept' && <ConceptStep selected={selectedConcept} onSelect={setSelectedConcept} />}
+        {stage === 'concept' && <ConceptStep brief={brief} concepts={conceptOptions} selected={selectedConcept} onSelect={(concept) => { setSelectedConceptId(concept.id); setShots([]) }} onRefresh={() => { setSelectedConceptId('emotion'); setShots([]); notify('已根据当前商品信息更新三套方向') }} />}
         {stage === 'storyboard' && <StoryboardStep shots={shots} updateShot={updateShot} removeShot={removeShot} addShot={addShot} totalDuration={totalDuration} />}
         {stage === 'generate' && <GenerateStep shots={shots} retryShot={retryShot} completion={completion} />}
         {stage === 'export' && <ExportStep brief={brief} shots={shots} totalDuration={totalDuration} notify={notify} videoSettings={videoSettings} />}
@@ -347,17 +354,44 @@ function BriefStep({ brief, setBrief, assets, setAssets, handleAssets, videoSett
   </section>
 }
 
-function ConceptStep({ selected, onSelect }: { selected: Concept; onSelect: (concept: Concept) => void }) {
-  return <section>
-    <StepHeading kicker="创意提案" title="三个方向，选一个值得拍的。" copy="不是盲选风格。每个方向都给出传播钩子、预计时长、成本和主要风险。" />
-    <div className="concept-list">
-      {concepts.map((concept, index) => <button key={concept.id} className={`concept-card ${selected.id === concept.id ? 'selected' : ''}`} onClick={() => onSelect(concept)}>
-        <span className="concept-index">提案 {index + 1}</span>
-        <div className="concept-body"><h2>{concept.title}</h2><blockquote>{concept.hook}</blockquote><p>{concept.description}</p></div>
-        <div className="concept-meta"><span>{concept.mood}</span><strong>{concept.duration}s</strong><strong>约 ¥{concept.cost}</strong><small>{concept.risk}</small></div>
-        <span className="radio-mark">{selected.id === concept.id && <Check size={15} />}</span>
-      </button>)}
+function ConceptStep({ brief, concepts, selected, onSelect, onRefresh }: {
+  brief: Brief; concepts: Concept[]; selected: Concept; onSelect: (concept: Concept) => void; onRefresh: () => void
+}) {
+  return <section className="concept-stage">
+    <div className="concept-heading-row">
+      <StepHeading kicker="创意决策" title={`为“${brief.product}”选择一条传播路径`} copy="三套提案表达的是不同商业策略，不只是不同画风。先决定顾客为什么愿意看，再决定画面怎么拍。" />
+      <button className="refresh-concepts" onClick={onRefresh}><RefreshCcw size={14} />按当前信息更新</button>
     </div>
+
+    <div className="brief-ribbon">
+      <span><Target size={14} />本次目标</span>
+      <strong>{brief.goal}</strong>
+      <small>{brief.audience || '目标顾客待补充'}</small>
+    </div>
+
+    <div className="concept-list">
+      {concepts.map((concept) => {
+        const active = selected.id === concept.id
+        return <button key={concept.id} className={`concept-card concept-${concept.id} ${active ? 'selected' : ''}`} onClick={() => onSelect(concept)} aria-pressed={active}>
+          <div className="concept-card-top"><span className="strategy-label">{concept.strategy}</span><span className="radio-mark">{active && <Check size={15} />}</span></div>
+          <div className="concept-body"><h2>{concept.title}</h2><blockquote>“{concept.hook}”</blockquote><p>{concept.description}</p></div>
+          <div className="concept-outcome"><Target size={14} /><span><small>主要作用</small><strong>{concept.objective}</strong></span></div>
+          <div className="concept-evidence"><ScanSearch size={14} /><span><small>需要证明</small><strong>{concept.evidence}</strong></span></div>
+          <div className="concept-tags"><span>{concept.platform}</span><span>{concept.duration} 秒</span><span>约 ¥{concept.cost}</span></div>
+          <div className="concept-risk"><ShieldAlert size={13} /><span>{concept.risk}</span></div>
+        </button>
+      })}
+    </div>
+
+    <article className={`concept-decision concept-${selected.id}`}>
+      <div className="decision-summary">
+        <span>当前选择</span><h3>{selected.strategy}</h3><p>{selected.mood}</p>
+      </div>
+      <div className="story-beats">
+        {selected.beats.map((beat, index) => <div key={beat}><span>{index + 1}</span><small>{['抓住注意', '给出证据', '推动行动'][index]}</small><strong>{beat}</strong></div>)}
+      </div>
+      <div className="asset-needs"><span>拍摄前准备</span><div>{selected.assets.map((asset) => <em key={asset}>{asset}</em>)}</div></div>
+    </article>
   </section>
 }
 
