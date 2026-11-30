@@ -4,6 +4,8 @@
 
 > 当前阶段：交互骨架已完成，尚未调用付费模型。下一阶段将接入导演模型 API、视频生成 API 与云端 FFmpeg。
 
+在线演示：<https://searchqianqian.github.io/shop-director-ai/>
+
 ## 已完成的交互骨架
 
 - 商家 Brief 与真实素材上传（演示数据仅保存在浏览器内存）；
