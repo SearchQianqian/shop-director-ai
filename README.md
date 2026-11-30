@@ -81,11 +81,11 @@ pnpm build
 
 仓库根目录的 `render.yaml` 定义了 FastAPI Web Service。Render 连接本仓库后可直接按 Blueprint 部署，健康检查为 `/health`，允许的线上前端来源为 GitHub Pages。部署完成后，将服务地址写入 GitHub Pages 构建环境中的 `VITE_API_BASE_URL` 即可连接真实后端。
 
-### 单账号登录与 GPT 导演
+### 单账号登录与 Qwen 导演
 
 付费能力启用前，在 Render 中设置 `AUTH_REQUIRED=true`、`AUTH_EMAIL`、`AUTH_PASSWORD` 和随机的 `AUTH_TOKEN_SECRET`，并在前端构建环境设置 `VITE_AUTH_API_URL`。登录成功后，前端会在 API 请求中携带短期签名令牌；模型密钥始终只保存在 Render 环境变量中。
 
-导演模型使用 OpenAI Responses API 的 Structured Outputs 生成符合 `PlanResponse` 的五镜头方案。设置 `OPENAI_API_KEY`、`DIRECTOR_PROVIDER=openai` 和可用的 `DIRECTOR_MODEL` 后启用；未配置时继续使用 Mock，不产生模型费用。应用仍会校验镜头数量、重新计算成本，并拒绝缺失密钥的 OpenAI 配置。
+默认真实导演模型为 Groq 免费层托管的 Qwen 3.8 27B，通过 OpenAI 兼容接口和 Structured Outputs 生成符合 `PlanResponse` 的五镜头方案。设置 `GROQ_API_KEY`、`DIRECTOR_PROVIDER=groq` 和 `DIRECTOR_MODEL=qwen/qwen3.8-27b` 后启用；未配置、请求失败或免费额度受限时自动回退 Mock，不产生模型费用。应用会校验镜头数量并重新计算成本。原有 `DIRECTOR_PROVIDER=openai` 仍可选。
 
 ## 产品主张
 
