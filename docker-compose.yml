@@ -1,0 +1,11 @@
+services:
+  api:
+    build: ./backend
+    ports:
+      - "8000:8000"
+    environment:
+      APP_ENV: development
+      ALLOWED_ORIGINS: http://localhost:5173
+      DIRECTOR_PROVIDER: mock
+      VIDEO_PROVIDER: mock
+

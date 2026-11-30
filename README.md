@@ -2,7 +2,7 @@
 
 面向缺少专业拍摄与剪辑能力的小店商家，把一句模糊的营销想法转化为一支可编辑、可交付的 15–30 秒商品短视频。
 
-> 当前阶段：交互骨架已完成，尚未调用付费模型。下一阶段将接入导演模型 API、视频生成 API 与云端 FFmpeg。
+> 当前阶段：前端已接入 FastAPI 后端骨架，能够真实创建项目、生成结构化分镜并轮询异步任务；导演和视频 Provider 当前为 Mock，不调用付费模型。
 
 在线演示：<https://searchqianqian.github.io/shop-director-ai/>
 
@@ -35,13 +35,45 @@ pnpm install
 pnpm dev
 ```
 
+后端使用 Python 3.11+：
+
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+```
+
+前端开发服务器会把 `/api` 代理到 `http://127.0.0.1:8000`。也可以使用 Docker：
+
+```bash
+docker compose up --build api
+```
+
+接口文档启动后位于 <http://127.0.0.1:8000/docs>，健康检查位于
+<http://127.0.0.1:8000/health>。
+
 生产构建：
 
 ```bash
 pnpm build
 ```
 
-当前技术栈为 React、TypeScript、Vite 和原生 CSS。代码集中在 `src/`；后续接入 API 时保留现有页面和状态结构。
+当前技术栈为 React、TypeScript、Vite、FastAPI、Pydantic 和原生 CSS。前端集中在 `src/`，后端位于 `backend/`。
+
+### 当前后端接口
+
+- `POST /api/projects`：创建项目并返回结构化导演方案；
+- `GET /api/projects/{id}`：获取项目、Brief 与分镜；
+- `POST /api/projects/{id}/plan`：重新规划；
+- `POST /api/projects/{id}/assets`：登记素材元数据；
+- `POST /api/projects/{id}/generate`：创建异步生成任务；
+- `GET /api/jobs/{id}`：查询镜头级任务状态。
+
+`backend/app/director.py` 是导演 Provider 的替换点；接入 GPT 后保持
+`PlanResponse` 不变。视频 Provider 当前由内存任务模拟，后续替换为 Seedance
+创建任务与 Webhook 回调。线上部署时在前端设置 `VITE_API_BASE_URL`，模型密钥只保存在后端环境变量中。
 
 ## 产品主张
 

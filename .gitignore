@@ -18,3 +18,7 @@ outputs/
 vite.config.js
 vite.config.d.ts
 
+backend/.venv/
+backend/.env
+__pycache__/
+.pytest_cache/

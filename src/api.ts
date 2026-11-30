@@ -1,0 +1,67 @@
+import type { Brief, GenerationMethod, RiskLevel, Shot, ShotStatus } from './types'
+
+const configuredBase = import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, '')
+export const backendEnabled = Boolean(configuredBase || import.meta.env.DEV)
+const apiBase = configuredBase || ''
+
+type ApiShot = {
+  id: string; order: number; title: string; duration: number; scene: string; camera: string; overlay: string
+  purpose: string; evidence: string; source: string; generation_method: GenerationMethod
+  risk_level: RiskLevel; risk_note: string; status: ShotStatus; progress: number; retry_count: number
+}
+
+type ProjectResponse = {
+  id: string
+  plan: { strategy_id: string; strategy_name: string; shots: ApiShot[]; estimated_cost: number } | null
+}
+
+export type JobResponse = {
+  id: string
+  project_id: string
+  status: 'queued' | 'running' | 'completed' | 'failed'
+  progress: number
+  shots: { id: string; status: 'queued' | 'generating' | 'review'; progress: number }[]
+  provider: string
+}
+
+const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
+  const response = await fetch(`${apiBase}${path}`, {
+    ...init,
+    headers: { 'Content-Type': 'application/json', ...init?.headers },
+  })
+  if (!response.ok) throw new Error(`API ${response.status}`)
+  return response.json() as Promise<T>
+}
+
+const mapShot = (shot: ApiShot): Shot => ({
+  id: shot.id, order: shot.order, title: shot.title, duration: shot.duration,
+  scene: shot.scene, camera: shot.camera, overlay: shot.overlay, purpose: shot.purpose,
+  evidence: shot.evidence, source: shot.source, generationMethod: shot.generation_method,
+  riskLevel: shot.risk_level, riskNote: shot.risk_note, status: shot.status,
+  progress: shot.progress, retryCount: shot.retry_count,
+})
+
+export const createAgentRun = async (brief: Brief, assetCount: number) => {
+  const project = await request<ProjectResponse>('/api/projects', {
+    method: 'POST',
+    body: JSON.stringify({
+      brief: {
+        brand: brief.brand, product: brief.product, goal: brief.goal, audience: brief.audience,
+        selling_point: brief.sellingPoint, price: brief.price, cta: brief.cta, style: brief.style,
+      },
+      asset_count: assetCount,
+    }),
+  })
+  if (!project.plan) throw new Error('Planner returned no plan')
+  const job = await request<JobResponse>(`/api/projects/${project.id}/generate`, { method: 'POST' })
+  return {
+    projectId: project.id,
+    jobId: job.id,
+    strategyId: project.plan.strategy_id,
+    strategyName: project.plan.strategy_name,
+    shots: project.plan.shots.map(mapShot),
+  }
+}
+
+export const getGenerationJob = (jobId: string) => request<JobResponse>(`/api/jobs/${jobId}`)
+

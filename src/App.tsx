@@ -8,6 +8,7 @@ import {
   ShieldAlert, ShieldCheck, SlidersHorizontal, Target,
 } from 'lucide-react'
 import { buildConcepts, demoBrief, initialBrief } from './data'
+import { backendEnabled, createAgentRun, getGenerationJob } from './api'
 import type { Brief, Concept, GenerationMethod, Shot, Stage } from './types'
 import type { VideoSettings } from './types'
 
@@ -122,6 +123,8 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
   const [mobileNav, setMobileNav] = useState(false)
   const [toast, setToast] = useState('')
   const [advancedOpen, setAdvancedOpen] = useState(false)
+  const [agentLaunching, setAgentLaunching] = useState(false)
+  const [backendConnected, setBackendConnected] = useState(false)
   const [videoSettings, setVideoSettings] = useState<VideoSettings>({
     aspectRatio: '9:16', resolution: '1080P', frameRate: 30,
     targetDuration: '自动', quality: '高清', codec: 'H.264',
@@ -207,17 +210,52 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
     })
   }
 
-  const runAgent = () => {
+  const pollBackendJob = (jobId: string) => {
+    const timer = window.setInterval(async () => {
+      try {
+        const job = await getGenerationJob(jobId)
+        setShots((current) => current.map((shot) => {
+          const state = job.shots.find((item) => item.id === shot.id)
+          return state ? { ...shot, status: state.status, progress: state.progress } : shot
+        }))
+        if (job.status === 'completed' || job.status === 'failed') window.clearInterval(timer)
+      } catch {
+        window.clearInterval(timer)
+        notify('任务状态连接中断，已保留当前结果')
+      }
+    }, 700)
+    timers.current.push(timer)
+  }
+
+  const runAgent = async () => {
     if (!briefReady) {
       notify('请先说一句想做什么，或上传商品素材')
       return
+    }
+    setAgentLaunching(true)
+    if (backendEnabled) {
+      try {
+        const run = await createAgentRun(brief, assets.length)
+        setSelectedConceptId(run.strategyId)
+        setBackendConnected(true)
+        setStage('generate')
+        setShots(run.shots.map((shot) => ({ ...shot, status: 'queued', progress: 8 })))
+        pollBackendJob(run.jobId)
+        notify(`后端 Planner 已选择“${run.strategyName}”并创建生成任务`)
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+        setAgentLaunching(false)
+        return
+      } catch {
+        notify('后端暂不可用，已切换为本地演示规划')
+      }
     }
     const inferredId = brief.price || brief.cta ? 'conversion' : brief.sellingPoint ? 'proof' : 'emotion'
     const inferredConcept = conceptOptions.find((concept) => concept.id === inferredId) || conceptOptions[0]
     const draft = buildShots(brief, inferredConcept, assets.length)
     setSelectedConceptId(inferredConcept.id)
-    notify(`导演 Agent 已选择“${inferredConcept.strategy}”并开始制作`)
+    setBackendConnected(false)
     simulateGeneration(draft)
+    setAgentLaunching(false)
   }
 
   const retryShot = (id: string) => {
@@ -282,10 +320,10 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
       {mobileNav && <button className="scrim" onClick={() => setMobileNav(false)} aria-label="关闭导航遮罩" />}
 
       <main className="workspace">
-        {stage === 'brief' && <BriefStep brief={brief} setBrief={setBrief} assets={assets} setAssets={setAssets} handleAssets={handleAssets} videoSettings={videoSettings} onLaunch={runAgent} briefReady={briefReady} />}
+        {stage === 'brief' && <BriefStep brief={brief} setBrief={setBrief} assets={assets} setAssets={setAssets} handleAssets={handleAssets} videoSettings={videoSettings} onLaunch={runAgent} briefReady={briefReady} launching={agentLaunching} />}
         {stage === 'concept' && <ConceptStep brief={brief} concepts={conceptOptions} selected={selectedConcept} onSelect={(concept) => { setSelectedConceptId(concept.id); setShots([]) }} onRefresh={() => { setSelectedConceptId('emotion'); setShots([]); notify('已根据当前商品信息更新三套方向') }} />}
         {stage === 'storyboard' && <StoryboardStep shots={shots} updateShot={updateShot} removeShot={removeShot} addShot={addShot} totalDuration={totalDuration} />}
-        {stage === 'generate' && <GenerateStep shots={shots} retryShot={retryShot} completion={completion} concept={selectedConcept} onEditConcept={() => goTo('concept')} onEditStoryboard={() => goTo('storyboard')} />}
+        {stage === 'generate' && <GenerateStep shots={shots} retryShot={retryShot} completion={completion} concept={selectedConcept} onEditConcept={() => goTo('concept')} onEditStoryboard={() => goTo('storyboard')} backendConnected={backendConnected} />}
         {stage === 'export' && <ExportStep brief={brief} shots={shots} totalDuration={totalDuration} notify={notify} videoSettings={videoSettings} />}
       </main>
 
@@ -344,9 +382,9 @@ function StepHeading({ kicker, title, copy }: { kicker: string; title: string; c
   return <div className="step-heading"><span>{kicker}</span><h1>{title}</h1><p>{copy}</p></div>
 }
 
-function BriefStep({ brief, setBrief, assets, setAssets, handleAssets, videoSettings, onLaunch, briefReady }: {
+function BriefStep({ brief, setBrief, assets, setAssets, handleAssets, videoSettings, onLaunch, briefReady, launching }: {
   brief: Brief; setBrief: (value: Brief) => void; assets: string[]; setAssets: (value: string[]) => void;
-  handleAssets: (files: FileList | null) => void; videoSettings: VideoSettings; onLaunch: () => void; briefReady: boolean
+  handleAssets: (files: FileList | null) => void; videoSettings: VideoSettings; onLaunch: () => void; briefReady: boolean; launching: boolean
 }) {
   const field = (key: keyof Brief, value: string) => setBrief({ ...brief, [key]: value })
   return <section className="agent-home">
@@ -365,7 +403,7 @@ function BriefStep({ brief, setBrief, assets, setAssets, handleAssets, videoSett
       <textarea rows={5} value={brief.goal} onChange={(e) => field('goal', e.target.value)} placeholder="描述你想要的视频，例如：为秋季新品桂花拿铁做一支 15 秒竖屏视频，吸引附近上班族本周到店尝鲜……" />
       <div className="composer-footer">
         <div className="quick-settings"><span>{videoSettings.aspectRatio}</span><span>{videoSettings.targetDuration === '自动' ? '自动时长' : videoSettings.targetDuration}</span><span>智能匹配模型</span></div>
-        <button className="agent-create-button" onClick={onLaunch} disabled={!briefReady}><Sparkles size={16} />开始制作</button>
+        <button className="agent-create-button" onClick={onLaunch} disabled={!briefReady || launching}>{launching ? <><LoaderCircle className="spin" size={16} />正在创建任务</> : <><Sparkles size={16} />开始制作</>}</button>
       </div>
     </div>
 
@@ -472,9 +510,9 @@ function StoryboardStep({ shots, updateShot, removeShot, addShot, totalDuration 
   </section>
 }
 
-function GenerateStep({ shots, retryShot, completion, concept, onEditConcept, onEditStoryboard }: {
+function GenerateStep({ shots, retryShot, completion, concept, onEditConcept, onEditStoryboard, backendConnected }: {
   shots: Shot[]; retryShot: (id: string) => void; completion: number; concept: Concept;
-  onEditConcept: () => void; onEditStoryboard: () => void
+  onEditConcept: () => void; onEditStoryboard: () => void; backendConnected: boolean
 }) {
   return <section>
     <StepHeading kicker="导演 Agent" title={completion === shots.length ? '初版成片已经准备好。' : '你可以先离开，Agent 正在制作。'} copy="Agent 已完成策略选择、分镜规划与工具分配。当前版本模拟 API 任务；接入服务端后，这里会依次调用语言模型、视频模型与合成工具。" />
@@ -492,7 +530,7 @@ function GenerateStep({ shots, retryShot, completion, concept, onEditConcept, on
       <span className="done"><Check size={13} />生成并校验分镜</span>
       <span className={completion === shots.length ? 'done' : 'running'}>{completion === shots.length ? <Check size={13} /> : <LoaderCircle className="spin" size={13} />}生成镜头与合成</span>
     </div>
-    <div className="generation-summary"><div><strong>{completion}/{shots.length}</strong><span>镜头完成</span></div><div className="overall-progress"><span style={{ width: `${completion / shots.length * 100}%` }} /></div><small>模拟任务 · 不产生费用</small></div>
+    <div className="generation-summary"><div><strong>{completion}/{shots.length}</strong><span>镜头完成</span></div><div className="overall-progress"><span style={{ width: `${shots.length ? completion / shots.length * 100 : 0}%` }} /></div><small>{backendConnected ? 'FastAPI任务 · Mock视频Provider' : '本地演示 · 不产生费用'}</small></div>
     <div className="job-list">
       {shots.map((shot) => <article key={shot.id} className="job-row">
         <div className="job-thumbnail"><span>{shot.order}</span><Film size={18} /></div>
