@@ -5,7 +5,7 @@ import {
   Play, Plus, RefreshCw, Save, Sparkles, Trash2, Upload, X,
   Bell, History, Layers3, Settings2, SlidersHorizontal,
 } from 'lucide-react'
-import { concepts, initialBrief, initialShots } from './data'
+import { concepts, demoBrief, initialBrief } from './data'
 import type { Brief, Concept, Shot, Stage } from './types'
 import type { VideoSettings } from './types'
 
@@ -19,11 +19,19 @@ const stages: { id: Stage; label: string; helper: string }[] = [
 
 const stageIndex = (stage: Stage) => stages.findIndex((item) => item.id === stage)
 
+const buildShots = (brief: Brief): Shot[] => [
+  { id:'s1', order:1, title:'建立场景', duration:4, scene:`从目标顾客的真实生活场景切入，引出${brief.product || '商品'}。`, camera:'中近景，固定机位后轻微推进', overlay:brief.goal, status:'ready', progress:0, retryCount:0 },
+  { id:'s2', order:2, title:'商品登场', duration:4, scene:`展示${brief.product || '商品'}的整体外观和使用环境。`, camera:'中景跟随，慢速前移', overlay:'', status:'ready', progress:0, retryCount:0 },
+  { id:'s3', order:3, title:'核心卖点', duration:5, scene:`用细节镜头突出：${brief.sellingPoint || '商品核心卖点'}。`, camera:'微距特写，轻微慢动作', overlay:brief.sellingPoint, status:'ready', progress:0, retryCount:0 },
+  { id:'s4', order:4, title:'使用体验', duration:3, scene:`目标顾客自然体验${brief.product || '商品'}，呈现真实反馈。`, camera:'侧面近景，轻微环绕', overlay:'', status:'ready', progress:0, retryCount:0 },
+  { id:'s5', order:5, title:'行动收尾', duration:3, scene:'商品静物与品牌画面，保留干净字幕区域。', camera:'静态产品特写', overlay:[brief.price,brief.cta].filter(Boolean).join('｜'), status:'ready', progress:0, retryCount:0 },
+]
+
 function App() {
   const [stage, setStage] = useState<Stage>('brief')
   const [brief, setBrief] = useState<Brief>(initialBrief)
   const [selectedConcept, setSelectedConcept] = useState<Concept>(concepts[0])
-  const [shots, setShots] = useState<Shot[]>(initialShots)
+  const [shots, setShots] = useState<Shot[]>([])
   const [assets, setAssets] = useState<string[]>([])
   const [mobileNav, setMobileNav] = useState(false)
   const [toast, setToast] = useState('')
@@ -37,6 +45,8 @@ function App() {
   const totalDuration = useMemo(() => shots.reduce((sum, shot) => sum + shot.duration, 0), [shots])
   const estimatedCost = useMemo(() => Number((totalDuration * 0.038 * 7.2).toFixed(2)), [totalDuration])
   const completion = useMemo(() => shots.filter((shot) => shot.status === 'review').length, [shots])
+  const hasBrief = Boolean(brief.product.trim() || brief.goal.trim() || assets.length)
+  const briefReady = Boolean(brief.product.trim() && brief.goal.trim())
 
   useEffect(() => () => timers.current.forEach(window.clearTimeout), [])
 
@@ -47,6 +57,7 @@ function App() {
   }
 
   const goTo = (target: Stage) => {
+    if (['storyboard', 'generate', 'export'].includes(target) && shots.length === 0) setShots(buildShots(brief))
     setStage(target)
     setMobileNav(false)
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -54,6 +65,11 @@ function App() {
 
   const next = () => {
     const index = stageIndex(stage)
+    if (stage === 'brief' && !briefReady) {
+      notify('请先填写推广商品和创作目标')
+      return
+    }
+    if (stage === 'concept' && shots.length === 0) setShots(buildShots(brief))
     if (index < stages.length - 1) goTo(stages[index + 1].id)
   }
 
@@ -151,7 +167,7 @@ function App() {
       {mobileNav && <button className="scrim" onClick={() => setMobileNav(false)} aria-label="关闭导航遮罩" />}
 
       <main className="workspace">
-        {stage === 'brief' && <BriefStep brief={brief} setBrief={setBrief} assets={assets} setAssets={setAssets} handleAssets={handleAssets} videoSettings={videoSettings} />}
+        {stage === 'brief' && <BriefStep brief={brief} setBrief={setBrief} assets={assets} setAssets={setAssets} handleAssets={handleAssets} videoSettings={videoSettings} hasBrief={hasBrief} />}
         {stage === 'concept' && <ConceptStep selected={selectedConcept} onSelect={setSelectedConcept} />}
         {stage === 'storyboard' && <StoryboardStep shots={shots} updateShot={updateShot} removeShot={removeShot} addShot={addShot} totalDuration={totalDuration} />}
         {stage === 'generate' && <GenerateStep shots={shots} retryShot={retryShot} completion={completion} />}
@@ -160,7 +176,7 @@ function App() {
 
       <aside className="inspector">
         <div className="inspector-title"><span><SlidersHorizontal size={15} />生成设置</span><button aria-label="设置"><Settings2 size={15} /></button></div>
-        <div className="model-select"><small>视频模型</small><strong>Director Mock v0.1</strong><span>演示模式</span></div>
+        <div className={`model-select ${hasBrief ? '' : 'empty'}`}><small>视频模型</small><strong>{hasBrief ? 'Director Mock v0.1' : '尚未匹配'}</strong><span>{hasBrief ? '演示模式' : '待输入'}</span>{!hasBrief && <p>填写创作意图后自动匹配</p>}</div>
         <div className="settings-group">
           <span className="inspector-label">创作设置</span>
           <label><span>画幅</span><select value={videoSettings.aspectRatio} onChange={(e) => setVideoSettings({ ...videoSettings, aspectRatio: e.target.value as VideoSettings['aspectRatio'] })}><option>9:16</option><option>16:9</option><option>1:1</option></select></label>
@@ -176,9 +192,9 @@ function App() {
         </div>}
         <div className="inspector-block">
           <span className="inspector-label">本次制作</span>
-          <div className="metric-row"><span><Clock3 size={15} />总时长</span><strong>{totalDuration} 秒</strong></div>
-          <div className="metric-row"><span><Film size={15} />镜头</span><strong>{shots.length} 个</strong></div>
-          <div className="metric-row"><span><CircleDollarSign size={15} />预估费用</span><strong>¥{estimatedCost}</strong></div>
+          <div className="metric-row"><span><Clock3 size={15} />总时长</span><strong>{shots.length ? `${totalDuration} 秒` : '—'}</strong></div>
+          <div className="metric-row"><span><Film size={15} />镜头</span><strong>{shots.length ? `${shots.length} 个` : '—'}</strong></div>
+          <div className="metric-row"><span><CircleDollarSign size={15} />预估费用</span><strong>{shots.length ? `¥${estimatedCost}` : '—'}</strong></div>
         </div>
         <div className="budget-track"><span style={{ width: `${Math.min(estimatedCost / 10 * 100, 100)}%` }} /></div>
         <p className="budget-copy">预算上限 ¥10.00 · 修改文字和顺序不产生模型费用</p>
@@ -199,7 +215,7 @@ function App() {
         ) : stage === 'export' ? (
           <button className="primary-button" onClick={() => notify('演示版已准备导出')}><Download size={17} />导出 MP4</button>
         ) : (
-          <button className="primary-button" onClick={next}>{stage === 'brief' ? '生成创意方向' : '使用这个方向'}<ArrowRight size={17} /></button>
+          <button className="primary-button" onClick={next} disabled={stage === 'brief' && !briefReady}>{stage === 'brief' ? '生成创意方向' : '使用这个方向'}<ArrowRight size={17} /></button>
         )}
       </footer>
       {toast && <div className="toast"><Check size={16} />{toast}</div>}
@@ -211,39 +227,36 @@ function StepHeading({ kicker, title, copy }: { kicker: string; title: string; c
   return <div className="step-heading"><span>{kicker}</span><h1>{title}</h1><p>{copy}</p></div>
 }
 
-function BriefStep({ brief, setBrief, assets, setAssets, handleAssets, videoSettings }: {
+function BriefStep({ brief, setBrief, assets, setAssets, handleAssets, videoSettings, hasBrief }: {
   brief: Brief; setBrief: (value: Brief) => void; assets: string[]; setAssets: (value: string[]) => void;
-  handleAssets: (files: FileList | null) => void; videoSettings: VideoSettings
+  handleAssets: (files: FileList | null) => void; videoSettings: VideoSettings; hasBrief: boolean
 }) {
   const field = (key: keyof Brief, value: string) => setBrief({ ...brief, [key]: value })
   return <section className="brief-stage">
     <div className="brief-copy-panel">
-      <StepHeading kicker="AI 创意导演" title="把一个想法，变成一支能卖货的视频。" copy="上传真实商品，说明目标，其余交给导演工作流。你始终可以修改创意、分镜和最终字幕。" />
+      <StepHeading kicker="AI 创意导演" title="把想法变成一支能卖货的短视频" copy="上传真实商品，说明目标，其余交给导演工作流。你始终可以修改创意、分镜和最终字幕。" />
       <div className="prompt-composer">
         <div className="prompt-head"><span><Sparkles size={14} />创作意图</span><small>支持自然语言</small></div>
         <textarea rows={4} value={brief.goal} onChange={(e) => field('goal', e.target.value)} placeholder="例如：为新品桂花拿铁制作一支秋日氛围短片，突出真桂花和到店优惠……" />
-        <div className="prompt-tools"><button><Layers3 size={14} />参考热门模板</button><span>建议 30–100 字</span></div>
+        <div className="prompt-tools"><button onClick={() => setBrief(demoBrief)}><Layers3 size={14} />载入咖啡示例</button><span>建议 30–100 字</span></div>
       </div>
     </div>
     <div className="brief-live-preview" aria-label="创意画布预览">
       <div className="canvas-toolbar"><span>{videoSettings.aspectRatio}</span><span>{videoSettings.resolution}</span><span>{videoSettings.frameRate} FPS</span><button><MoreHorizontal size={17} /></button></div>
-      <div className="canvas-phone">
-        <div className="canvas-glow" />
-        <div className="canvas-cup"><span /></div>
-        <div className="canvas-title"><small>{brief.brand || '你的品牌'}</small><strong>{brief.product || '商品名称'}</strong><span>{brief.sellingPoint || '把核心卖点写在这里'}</span></div>
-        <button className="canvas-play"><Play size={18} fill="currentColor" /></button>
+      <div className={`canvas-phone ${hasBrief ? '' : 'empty'}`}>
+        {hasBrief ? <><div className="canvas-glow" /><div className="canvas-cup"><span /></div><div className="canvas-title"><small>{brief.brand || '你的品牌'}</small><strong>{brief.product || '商品名称'}</strong><span>{brief.sellingPoint || '等待补充核心卖点'}</span></div><button className="canvas-play"><Play size={18} fill="currentColor" /></button></> : <div className="canvas-empty"><ImagePlus size={24} /><strong>等待商品素材</strong><span>填写创作意图或上传图片后显示预览</span></div>}
       </div>
       <div className="canvas-caption"><span className="live-dot" />画布预览</div>
     </div>
     <div className="brief-fields-panel">
       <div className="panel-heading"><span>商品信息</span><small>用于生成脚本与字幕</small></div>
       <div className="form-grid">
-      <label><span>品牌或小店名称</span><input value={brief.brand} onChange={(e) => field('brand', e.target.value)} /></label>
-      <label><span>这次推广什么</span><input value={brief.product} onChange={(e) => field('product', e.target.value)} /></label>
-      <label><span>最希望被记住的卖点</span><input value={brief.sellingPoint} onChange={(e) => field('sellingPoint', e.target.value)} /></label>
-      <label><span>目标顾客</span><input value={brief.audience} onChange={(e) => field('audience', e.target.value)} /></label>
-      <label><span>价格或活动</span><input value={brief.price} onChange={(e) => field('price', e.target.value)} /></label>
-      <label><span>看完希望顾客做什么</span><input value={brief.cta} onChange={(e) => field('cta', e.target.value)} /></label>
+      <label><span>品牌或小店名称</span><input placeholder="例如：转角咖啡" value={brief.brand} onChange={(e) => field('brand', e.target.value)} /></label>
+      <label><span>这次推广什么</span><input placeholder="例如：桂花拿铁" value={brief.product} onChange={(e) => field('product', e.target.value)} /></label>
+      <label><span>最希望被记住的卖点</span><input placeholder="例如：低甜、真桂花蜜" value={brief.sellingPoint} onChange={(e) => field('sellingPoint', e.target.value)} /></label>
+      <label><span>目标顾客</span><input placeholder="例如：附近上班族" value={brief.audience} onChange={(e) => field('audience', e.target.value)} /></label>
+      <label><span>价格或活动</span><input placeholder="例如：新品价 ¥19.9" value={brief.price} onChange={(e) => field('price', e.target.value)} /></label>
+      <label><span>看完希望顾客做什么</span><input placeholder="例如：本周到店尝鲜" value={brief.cta} onChange={(e) => field('cta', e.target.value)} /></label>
       </div>
     </div>
     <div className="asset-section brief-assets">
