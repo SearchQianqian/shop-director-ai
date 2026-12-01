@@ -1,4 +1,10 @@
+import logging
+import time
+
 from .schemas import BriefInput, PlanResponse, ShotPlan
+
+
+logger = logging.getLogger("shop_director.director")
 
 
 RATES = {"文生视频": 0.26, "图生视频": 0.29, "真实素材运镜": 0.08, "确定性合成": 0.02}
@@ -11,9 +17,12 @@ DIRECTOR_SYSTEM_PROMPT = (
 
 
 def director_user_prompt(brief: BriefInput, asset_count: int) -> str:
+    allowed_sources = "、".join(f"已上传素材 {index:02d}" for index in range(1, asset_count + 1)) or "无"
     return (
         f"商家信息：{brief.model_dump_json(exclude_none=True)}\n"
         f"已上传真实素材数量：{asset_count}\n"
+        f"允许引用的真实素材编号：{allowed_sources}。没有提供素材内容描述，因此不得猜测素材画面；"
+        "不能确认的镜头必须把source写成‘待上传：具体素材需求’。\n"
         "请输出一套完整的五镜头竖屏短视频方案。"
     )
 
@@ -117,20 +126,44 @@ def create_groq_plan(brief: BriefInput, asset_count: int, model: str, api_key: s
     from openai import OpenAI
 
     client = OpenAI(api_key=api_key, base_url=base_url)
-    completion = client.chat.completions.parse(
-        model=model,
-        messages=[
-            {"role": "system", "content": DIRECTOR_SYSTEM_PROMPT},
-            {"role": "user", "content": director_user_prompt(brief, asset_count)},
-        ],
-        response_format=PlanResponse,
-        temperature=0.3,
-    )
-    plan = completion.choices[0].message.parsed
-    if plan is None:
-        refusal = completion.choices[0].message.refusal
-        raise RuntimeError(f"Qwen returned no structured plan: {refusal or 'empty response'}")
-    return normalize_plan(plan, f"groq:{model}")
+    started_at = time.monotonic()
+    last_error: Exception | None = None
+    for attempt in range(1, 3):
+        try:
+            completion = client.chat.completions.parse(
+                model=model,
+                messages=[
+                    {"role": "system", "content": DIRECTOR_SYSTEM_PROMPT},
+                    {"role": "user", "content": director_user_prompt(brief, asset_count)},
+                ],
+                response_format=PlanResponse,
+                reasoning_effort="none",
+                temperature=0.3 if attempt == 1 else 0.1,
+                timeout=45,
+            )
+            plan = completion.choices[0].message.parsed
+            if plan is None:
+                refusal = completion.choices[0].message.refusal
+                raise RuntimeError(f"Qwen returned no structured plan: {refusal or 'empty response'}")
+            normalized = normalize_plan(plan, f"groq:{model}")
+            logger.info("director_success provider=groq model=%s attempt=%s latency_ms=%s request_id=%s",
+                        model, attempt, round((time.monotonic() - started_at) * 1000), completion.id)
+            return normalized
+        except Exception as exc:
+            last_error = exc
+            status_code = getattr(exc, "status_code", None)
+            logger.warning("director_attempt_failed provider=groq model=%s attempt=%s error=%s status=%s",
+                           model, attempt, type(exc).__name__, status_code)
+            if attempt == 1:
+                response = getattr(exc, "response", None)
+                retry_after = response.headers.get("retry-after") if response is not None else None
+                try:
+                    delay = min(float(retry_after), 12.0) if retry_after else 1.0
+                except (TypeError, ValueError):
+                    delay = 1.0
+                time.sleep(max(delay, 0.0))
+    assert last_error is not None
+    raise last_error
 
 
 def create_plan(brief: BriefInput, asset_count: int, provider: str = "mock", *, model: str = "",
@@ -141,7 +174,9 @@ def create_plan(brief: BriefInput, asset_count: int, provider: str = "mock", *, 
             if not api_key:
                 raise RuntimeError("OPENAI_API_KEY is required when DIRECTOR_PROVIDER=openai")
             return create_openai_plan(brief, asset_count, model, api_key)
-        except Exception:
+        except Exception as exc:
+            logger.warning("director_fallback provider=openai model=%s error=%s",
+                           model, type(exc).__name__)
             if not fallback_to_mock:
                 raise
             return create_mock_plan(brief, asset_count, "mock-fallback")
@@ -151,7 +186,9 @@ def create_plan(brief: BriefInput, asset_count: int, provider: str = "mock", *, 
                 raise RuntimeError("GROQ_API_KEY is required when DIRECTOR_PROVIDER=groq")
             return create_groq_plan(brief, asset_count, model or "qwen/qwen3.8-27b", api_key,
                                     groq_base_url)
-        except Exception:
+        except Exception as exc:
+            logger.warning("director_fallback provider=groq model=%s error=%s status=%s",
+                           model, type(exc).__name__, getattr(exc, "status_code", None))
             if not fallback_to_mock:
                 raise
             return create_mock_plan(brief, asset_count, "mock-fallback")
