@@ -13,6 +13,10 @@ services:
       - key: ALLOWED_ORIGINS
         value: https://searchqianqian.github.io
       - key: DIRECTOR_PROVIDER
-        value: mock
+        value: groq
+      - key: DIRECTOR_MODEL
+        value: qwen/qwen3.8-27b
+      - key: GROQ_BASE_URL
+        value: https://api.groq.com/openai/v1
       - key: VIDEO_PROVIDER
         value: mock
