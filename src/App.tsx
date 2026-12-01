@@ -25,9 +25,10 @@ const AUTH_TOKEN_KEY = 'shop-director-session'
 const authApiUrl = import.meta.env.VITE_AUTH_API_URL?.replace(/\/$/, '')
 
 const generationRates: Record<GenerationMethod, number> = {
-  '文生视频': .26, '图生视频': .29, '真实素材运镜': .08, '确定性合成': .02,
+  '文生视频': .18, '图生视频': .18, '真实素材运镜': .18, '确定性合成': 0,
 }
-const estimateShotCost = (shot: Pick<Shot, 'duration' | 'generationMethod'>) => shot.duration * generationRates[shot.generationMethod]
+const estimateShotCost = (shot: Pick<Shot, 'duration' | 'generationMethod'>) =>
+  (shot.generationMethod === '确定性合成' ? shot.duration : Math.max(4, shot.duration)) * generationRates[shot.generationMethod]
 
 const buildShots = (brief: Brief, concept: Concept, assetCount: number): Shot[] => {
   const source = (index: number, fallback: string) => assetCount > index ? `已上传素材 ${String(index + 1).padStart(2, '0')}` : `待上传：${fallback}`
@@ -127,7 +128,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
   const [backendConnected, setBackendConnected] = useState(false)
   const [plannerProvider, setPlannerProvider] = useState('local-rules')
   const [videoSettings, setVideoSettings] = useState<VideoSettings>({
-    aspectRatio: '9:16', resolution: '1080P', frameRate: 30,
+    aspectRatio: '9:16', resolution: '480P', frameRate: 30,
     targetDuration: '自动', quality: '高清', codec: 'H.264',
   })
   const timers = useRef<number[]>([])
@@ -332,7 +333,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
 
       <aside className="inspector">
         <div className="inspector-title"><span><SlidersHorizontal size={15} />生成设置</span><button aria-label="设置"><Settings2 size={15} /></button></div>
-        <div className={`model-select ${hasBrief ? '' : 'empty'}`}><small>视频模型</small><strong>{hasBrief ? 'Director Mock v0.1' : '尚未匹配'}</strong><span>{hasBrief ? '演示模式' : '待输入'}</span>{!hasBrief && <p>填写创作意图后自动匹配</p>}</div>
+        <div className={`model-select ${hasBrief ? '' : 'empty'}`}><small>视频模型</small><strong>{hasBrief ? 'MiniMax H3 Lite' : '尚未匹配'}</strong><span>{hasBrief ? '480P · API 待接入' : '待输入'}</span>{!hasBrief && <p>填写创作意图后自动匹配</p>}</div>
         <div className="settings-group">
           <span className="inspector-label">创作设置</span>
           <label><span>画幅</span><select value={videoSettings.aspectRatio} onChange={(e) => setVideoSettings({ ...videoSettings, aspectRatio: e.target.value as VideoSettings['aspectRatio'] })}><option>9:16</option><option>16:9</option><option>1:1</option></select></label>
@@ -340,11 +341,11 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
         </div>
         <button className={`advanced-trigger ${advancedOpen ? 'open' : ''}`} onClick={() => setAdvancedOpen(!advancedOpen)}><span>高级导出设置</span><ChevronDown size={14} /></button>
         {advancedOpen && <div className="settings-group advanced-settings">
-          <label><span>分辨率</span><select value={videoSettings.resolution} onChange={(e) => setVideoSettings({ ...videoSettings, resolution: e.target.value as VideoSettings['resolution'] })}><option>720P</option><option>1080P</option><option>2K</option></select></label>
+          <label><span>分辨率</span><select value={videoSettings.resolution} onChange={(e) => setVideoSettings({ ...videoSettings, resolution: e.target.value as VideoSettings['resolution'] })}><option>480P</option></select></label>
           <label><span>帧率</span><select value={videoSettings.frameRate} onChange={(e) => setVideoSettings({ ...videoSettings, frameRate: Number(e.target.value) as VideoSettings['frameRate'] })}><option value="24">24 FPS</option><option value="25">25 FPS</option><option value="30">30 FPS</option><option value="60">60 FPS</option></select></label>
           <label><span>质量</span><select value={videoSettings.quality} onChange={(e) => setVideoSettings({ ...videoSettings, quality: e.target.value as VideoSettings['quality'] })}><option>标准</option><option>高清</option></select></label>
           <label><span>编码</span><select value={videoSettings.codec} onChange={(e) => setVideoSettings({ ...videoSettings, codec: e.target.value as VideoSettings['codec'] })}><option>H.264</option><option>H.265</option></select></label>
-          <p className="settings-note">分辨率与帧率由合成层处理，不改变原始模型画质。60 FPS 会增加处理时间。</p>
+          <p className="settings-note">MVP 统一使用 H3 Lite 原生 480P；字幕、价格与 Logo 由 FFmpeg 精确合成。</p>
         </div>}
         <div className="inspector-block">
           <span className="inspector-label">本次制作</span>
@@ -533,7 +534,7 @@ function GenerateStep({ shots, retryShot, completion, concept, onEditConcept, on
       <span className="done"><Check size={13} />生成并校验分镜</span>
       <span className={completion === shots.length ? 'done' : 'running'}>{completion === shots.length ? <Check size={13} /> : <LoaderCircle className="spin" size={13} />}生成镜头与合成</span>
     </div>
-    <div className="generation-summary"><div><strong>{completion}/{shots.length}</strong><span>镜头完成</span></div><div className="overall-progress"><span style={{ width: `${shots.length ? completion / shots.length * 100 : 0}%` }} /></div><small>{backendConnected ? `${plannerProvider.startsWith('groq:qwen') ? 'Qwen 策划' : plannerProvider === 'mock-fallback' ? '规则回退' : '后端策划'} · Mock 视频生成` : '本地演示 · 不产生费用'}</small></div>
+    <div className="generation-summary"><div><strong>{completion}/{shots.length}</strong><span>镜头完成</span></div><div className="overall-progress"><span style={{ width: `${shots.length ? completion / shots.length * 100 : 0}%` }} /></div><small>{backendConnected ? `${plannerProvider.startsWith('groq:qwen') ? 'Qwen 策划' : plannerProvider === 'mock-fallback' ? '规则回退' : '后端策划'} · H3 Lite 480P 待接入` : '本地演示 · 不产生费用'}</small></div>
     <div className="job-list">
       {shots.map((shot) => <article key={shot.id} className="job-row">
         <div className="job-thumbnail"><span>{shot.order}</span><Film size={18} /></div>
@@ -559,7 +560,7 @@ function ExportStep({ brief, shots, totalDuration, notify, videoSettings }: { br
         <div className="preview-timeline"><span className={playing ? 'animate' : ''} /></div>
       </div>
       <div className="export-panel">
-        <div className="delivery-card"><span>输出规格</span><dl><div><dt>画幅</dt><dd>{videoSettings.aspectRatio}</dd></div><div><dt>时长</dt><dd>{totalDuration} 秒</dd></div><div><dt>分辨率</dt><dd>{videoSettings.resolution}</dd></div><div><dt>帧率</dt><dd>{videoSettings.frameRate} FPS</dd></div><div><dt>编码</dt><dd>{videoSettings.codec} · MP4</dd></div><div><dt>质量</dt><dd>{videoSettings.quality}</dd></div></dl><p className="delivery-note">画幅影响生成构图；分辨率、帧率和编码在云端 FFmpeg 合成阶段处理。</p></div>
+        <div className="delivery-card"><span>输出规格</span><dl><div><dt>画幅</dt><dd>{videoSettings.aspectRatio}</dd></div><div><dt>时长</dt><dd>{totalDuration} 秒</dd></div><div><dt>分辨率</dt><dd>{videoSettings.resolution}</dd></div><div><dt>帧率</dt><dd>{videoSettings.frameRate} FPS</dd></div><div><dt>编码</dt><dd>{videoSettings.codec} · MP4</dd></div><div><dt>质量</dt><dd>{videoSettings.quality}</dd></div></dl><p className="delivery-note">镜头由 H3 Lite 以 480P 生成；字幕、价格、Logo 与编码由 FFmpeg 合成。</p></div>
         <div className="checklist"><span>发布前检查</span>{['商品与品牌一致', '价格与活动准确', '字幕在安全区域', '音乐版权已确认'].map((item) => <label key={item}><input type="checkbox" defaultChecked /><span><Check size={13} /></span>{item}</label>)}</div>
         <button className="wide-secondary" onClick={() => notify('已创建一个可修改的副本')}><Pencil size={15} />返回修改分镜</button>
       </div>
