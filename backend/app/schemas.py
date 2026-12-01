@@ -37,8 +37,8 @@ class AssetCreate(BaseModel):
 
 
 class ShotPlan(BaseModel):
-    id: str
-    order: int
+    id: str = ""
+    order: int = 0
     title: str
     duration: int
     scene: str
@@ -60,8 +60,8 @@ class PlanResponse(BaseModel):
     strategy_name: str
     rationale: str
     shots: list[ShotPlan]
-    estimated_cost: float
-    planner_provider: str
+    estimated_cost: float = 0
+    planner_provider: str = ""
 
 
 class ProjectResponse(BaseModel):
