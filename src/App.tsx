@@ -128,6 +128,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
   const [agentLaunching, setAgentLaunching] = useState(false)
   const [backendConnected, setBackendConnected] = useState(false)
   const [plannerProvider, setPlannerProvider] = useState('local-rules')
+  const [plannerRationale, setPlannerRationale] = useState('')
   const [videoTask, setVideoTask] = useState<VideoTaskResponse | null>(null)
   const [videoError, setVideoError] = useState('')
   const [videoSettings, setVideoSettings] = useState<VideoSettings>({
@@ -227,6 +228,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
         setSelectedConceptId(run.strategyId)
         setBackendConnected(true)
         setPlannerProvider(run.plannerProvider)
+        setPlannerRationale(run.rationale)
         setStage('generate')
         setShots(run.shots.map((shot) => ({ ...shot, status: 'ready', progress: 0 })))
         setVideoTask(null)
@@ -245,6 +247,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
     setSelectedConceptId(inferredConcept.id)
     setBackendConnected(false)
     setPlannerProvider('local-rules')
+    setPlannerRationale('根据输入信息选择了风险最低、最容易验证的创意路径。')
     simulateGeneration(draft)
     setAgentLaunching(false)
   }
@@ -356,7 +359,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
         {stage === 'brief' && <BriefStep brief={brief} setBrief={setBrief} assets={assets} setAssets={setAssets} handleAssets={handleAssets} videoSettings={videoSettings} onLaunch={runAgent} briefReady={briefReady} launching={agentLaunching} />}
         {stage === 'concept' && <ConceptStep brief={brief} concepts={conceptOptions} selected={selectedConcept} onSelect={(concept) => { setSelectedConceptId(concept.id); setShots([]) }} onRefresh={() => { setSelectedConceptId('emotion'); setShots([]); notify('已根据当前商品信息更新三套方向') }} />}
         {stage === 'storyboard' && <StoryboardStep shots={shots} updateShot={updateShot} removeShot={removeShot} addShot={addShot} totalDuration={totalDuration} plannerProvider={plannerProvider} />}
-        {stage === 'generate' && <GenerateStep shots={shots} retryShot={retryShot} completion={completion} concept={selectedConcept} onEditConcept={() => goTo('concept')} onEditStoryboard={() => goTo('storyboard')} backendConnected={backendConnected} plannerProvider={plannerProvider} videoTask={videoTask} videoError={videoError} />}
+        {stage === 'generate' && <GenerateStep brief={brief} shots={shots} updateShot={updateShot} removeShot={removeShot} addShot={addShot} retryShot={retryShot} completion={completion} concept={selectedConcept} onEditConcept={() => goTo('concept')} onEditStoryboard={() => goTo('storyboard')} backendConnected={backendConnected} plannerProvider={plannerProvider} plannerRationale={plannerRationale} videoTask={videoTask} videoError={videoError} />}
         {stage === 'export' && <ExportStep brief={brief} shots={shots} totalDuration={totalDuration} notify={notify} videoSettings={videoSettings} videoUrl={videoTask?.video_url || ''} />}
       </main>
 
@@ -545,11 +548,13 @@ function StoryboardStep({ shots, updateShot, removeShot, addShot, totalDuration,
   </section>
 }
 
-function GenerateStep({ shots, retryShot, completion, concept, onEditConcept, onEditStoryboard, backendConnected, plannerProvider, videoTask, videoError }: {
-  shots: Shot[]; retryShot: (id: string) => void; completion: number; concept: Concept;
+function GenerateStep({ brief, shots, updateShot, removeShot, addShot, retryShot, completion, concept, onEditConcept, onEditStoryboard, backendConnected, plannerProvider, plannerRationale, videoTask, videoError }: {
+  brief: Brief; shots: Shot[]; updateShot: (id: string, patch: Partial<Shot>) => void; removeShot: (id: string) => void; addShot: () => void;
+  retryShot: (id: string) => void; completion: number; concept: Concept;
   onEditConcept: () => void; onEditStoryboard: () => void; backendConnected: boolean; plannerProvider: string;
-  videoTask: VideoTaskResponse | null; videoError: string
+  plannerRationale: string; videoTask: VideoTaskResponse | null; videoError: string
 }) {
+  const pending = ['submitted', 'queued', 'processing'].includes(videoTask?.status || '')
   return <section>
     <StepHeading kicker="导演 Agent" title={videoTask?.status === 'succeeded' ? '真实视频已经生成。' : videoTask ? '你可以先离开，H3 Lite 正在制作。' : '方案已就绪，确认预算后开始生成。'} copy={plannerProvider.startsWith('groq:qwen') ? 'Qwen 已完成策略选择、分镜规划与工具分配；确认预算后将调用 MiniMax H3 Lite 生成真实视频。' : 'Agent 已完成策略选择、分镜规划与工具分配；确认预算后调用真实视频模型。'} />
     <div className="agent-plan">
@@ -559,16 +564,46 @@ function GenerateStep({ shots, retryShot, completion, concept, onEditConcept, on
         <div><small>分镜方案</small><strong>{shots.length} 镜 · {shots.reduce((sum, shot) => sum + shot.duration, 0)} 秒</strong><button onClick={onEditStoryboard}>展开</button></div>
         <div><small>工具编排</small><strong>文本规划 → 视频生成 → FFmpeg</strong><span>自动路由</span></div>
       </div>
+      <div className="director-rationale">
+        <div className="rationale-title"><ScanSearch size={15} /><span><small>Qwen 决策依据</small><strong>{plannerRationale || '正在整理导演判断'}</strong></span></div>
+        <div className="rationale-factors">
+          <span><small>经营目标</small>{brief.goal || '待补充'}</span>
+          <span><small>目标顾客</small>{brief.audience || '未指定，采用通用受众'}</span>
+          <span><small>核心证据</small>{brief.sellingPoint || '以商品与使用场景为主要证据'}</span>
+          <span><small>转化约束</small>{[brief.price, brief.cta].filter(Boolean).join('；') || '暂不使用价格与促销信息'}</span>
+        </div>
+      </div>
     </div>
     <div className="agent-trace" aria-label="Agent执行过程">
       <span className="done"><Check size={13} />理解商品与目标</span>
       <span className="done"><Check size={13} />选择创意策略</span>
       <span className="done"><Check size={13} />生成并校验分镜</span>
-      <span className={completion === shots.length ? 'done' : 'running'}>{completion === shots.length ? <Check size={13} /> : <LoaderCircle className="spin" size={13} />}生成镜头与合成</span>
+      <span className={completion === shots.length ? 'done' : pending ? 'running' : ''}>{completion === shots.length ? <Check size={13} /> : pending ? <LoaderCircle className="spin" size={13} /> : <Clock3 size={13} />}{completion === shots.length ? '真实视频已完成' : pending ? 'H3 Lite 生成中' : '等待预算确认'}</span>
     </div>
     <div className="generation-summary"><div><strong>{completion}/{shots.length}</strong><span>镜头完成</span></div><div className="overall-progress"><span style={{ width: `${shots.length ? completion / shots.length * 100 : 0}%` }} /></div><small>{backendConnected ? `${plannerProvider.startsWith('groq:qwen') ? 'Qwen 策划' : plannerProvider === 'mock-fallback' ? '规则回退' : '后端策划'} · H3 Lite 480P 已连接` : '本地演示 · 不产生费用'}</small></div>
     {videoError && <div className="video-task-error"><ShieldAlert size={16} /><span><strong>生成未完成</strong>{videoError}</span></div>}
     {videoTask?.video_url && <div className="real-video-result"><div><span>真实模型结果</span><strong>MiniMax H3 Lite · 480P</strong></div><video src={videoTask.video_url} controls playsInline /></div>}
+    <details className="inline-storyboard" open={!videoTask}>
+      <summary><span><Film size={15} />完整分镜 · {shots.length} 镜</span><small>展开后可直接修改，生成 Prompt 会使用最新内容</small><ChevronDown size={15} /></summary>
+      <div className="inline-shot-list">
+        {shots.map((shot) => <article className="inline-shot" key={shot.id}>
+          <div className="inline-shot-index"><span>{String(shot.order).padStart(2, '0')}</span><em>{shot.riskLevel}风险</em></div>
+          <div className="inline-shot-fields">
+            <div className="inline-shot-heading"><input value={shot.title} onChange={(event) => updateShot(shot.id, { title: event.target.value })} /><label><input type="number" min="2" max="15" value={shot.duration} onChange={(event) => updateShot(shot.id, { duration: Number(event.target.value) })} />秒</label></div>
+            <div className="inline-shot-why"><span><small>本镜任务</small><strong>{shot.purpose}</strong></span><span><small>表达证据</small><strong>{shot.evidence}</strong></span></div>
+            <label><span>画面描述</span><textarea rows={2} value={shot.scene} onChange={(event) => updateShot(shot.id, { scene: event.target.value })} /></label>
+            <div className="inline-shot-grid">
+              <label><span>镜头运动</span><input value={shot.camera} onChange={(event) => updateShot(shot.id, { camera: event.target.value })} /></label>
+              <label><span>屏幕文字</span><input value={shot.overlay} placeholder="不显示文字" onChange={(event) => updateShot(shot.id, { overlay: event.target.value })} /></label>
+              <label><span>依据素材</span><input value={shot.source} onChange={(event) => updateShot(shot.id, { source: event.target.value })} /></label>
+              <label><span>生成方式</span><select value={shot.generationMethod} onChange={(event) => updateShot(shot.id, { generationMethod: event.target.value as GenerationMethod })}><option>文生视频</option><option>图生视频</option><option>真实素材运镜</option><option>确定性合成</option></select></label>
+            </div>
+            <div className="inline-shot-foot"><span>{shot.riskNote}</span><button onClick={() => removeShot(shot.id)}><Trash2 size={13} />删除</button></div>
+          </div>
+        </article>)}
+        <button className="inline-add-shot" onClick={addShot}><Plus size={15} />补充一个镜头</button>
+      </div>
+    </details>
     <div className="job-list">
       {shots.map((shot) => <article key={shot.id} className="job-row">
         <div className="job-thumbnail"><span>{shot.order}</span><Film size={18} /></div>
