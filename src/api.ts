@@ -24,6 +24,16 @@ export type JobResponse = {
   provider: string
 }
 
+export type VideoTaskResponse = {
+  task_id: string
+  status: 'submitted' | 'queued' | 'processing' | 'succeeded' | 'failed' | 'cancelled'
+  video_url: string | null
+  error: string | null
+  model: string
+  resolution: string
+  estimated_cost_usd: number
+}
+
 const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
   const token = sessionStorage.getItem('shop-director-session')
   const headers = new Headers(init?.headers)
@@ -33,7 +43,10 @@ const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
     ...init,
     headers,
   })
-  if (!response.ok) throw new Error(`API ${response.status}`)
+  if (!response.ok) {
+    const body = await response.json().catch(() => null) as { detail?: string; message?: string } | null
+    throw new Error(body?.detail || body?.message || `API ${response.status}`)
+  }
   return response.json() as Promise<T>
 }
 
@@ -57,10 +70,8 @@ export const createAgentRun = async (brief: Brief, assetCount: number) => {
     }),
   })
   if (!project.plan) throw new Error('Planner returned no plan')
-  const job = await request<JobResponse>(`/api/projects/${project.id}/generate`, { method: 'POST' })
   return {
     projectId: project.id,
-    jobId: job.id,
     strategyId: project.plan.strategy_id,
     strategyName: project.plan.strategy_name,
     plannerProvider: project.plan.planner_provider,
@@ -69,4 +80,13 @@ export const createAgentRun = async (brief: Brief, assetCount: number) => {
 }
 
 export const getGenerationJob = (jobId: string) => request<JobResponse>(`/api/jobs/${jobId}`)
+
+export const createVideoTask = (prompt: string, duration: number, ratio: string) =>
+  request<VideoTaskResponse>('/api/videos', {
+    method: 'POST',
+    body: JSON.stringify({ prompt, duration, ratio, generate_audio: false }),
+  })
+
+export const getVideoTask = (taskId: string) =>
+  request<VideoTaskResponse>(`/api/videos/${taskId}`)
 

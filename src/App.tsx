@@ -8,7 +8,8 @@ import {
   ShieldAlert, ShieldCheck, SlidersHorizontal, Target,
 } from 'lucide-react'
 import { buildConcepts, demoBrief, initialBrief } from './data'
-import { backendEnabled, createAgentRun, getGenerationJob } from './api'
+import { backendEnabled, createAgentRun, createVideoTask, getVideoTask } from './api'
+import type { VideoTaskResponse } from './api'
 import type { Brief, Concept, GenerationMethod, Shot, Stage } from './types'
 import type { VideoSettings } from './types'
 
@@ -127,6 +128,8 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
   const [agentLaunching, setAgentLaunching] = useState(false)
   const [backendConnected, setBackendConnected] = useState(false)
   const [plannerProvider, setPlannerProvider] = useState('local-rules')
+  const [videoTask, setVideoTask] = useState<VideoTaskResponse | null>(null)
+  const [videoError, setVideoError] = useState('')
   const [videoSettings, setVideoSettings] = useState<VideoSettings>({
     aspectRatio: '9:16', resolution: '480P', frameRate: 30,
     targetDuration: '自动', quality: '高清', codec: 'H.264',
@@ -212,23 +215,6 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
     })
   }
 
-  const pollBackendJob = (jobId: string) => {
-    const timer = window.setInterval(async () => {
-      try {
-        const job = await getGenerationJob(jobId)
-        setShots((current) => current.map((shot) => {
-          const state = job.shots.find((item) => item.id === shot.id)
-          return state ? { ...shot, status: state.status, progress: state.progress } : shot
-        }))
-        if (job.status === 'completed' || job.status === 'failed') window.clearInterval(timer)
-      } catch {
-        window.clearInterval(timer)
-        notify('任务状态连接中断，已保留当前结果')
-      }
-    }, 700)
-    timers.current.push(timer)
-  }
-
   const runAgent = async () => {
     if (!briefReady) {
       notify('请先说一句想做什么，或上传商品素材')
@@ -242,9 +228,10 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
         setBackendConnected(true)
         setPlannerProvider(run.plannerProvider)
         setStage('generate')
-        setShots(run.shots.map((shot) => ({ ...shot, status: 'queued', progress: 8 })))
-        pollBackendJob(run.jobId)
-        notify(`后端 Planner 已选择“${run.strategyName}”并创建生成任务`)
+        setShots(run.shots.map((shot) => ({ ...shot, status: 'ready', progress: 0 })))
+        setVideoTask(null)
+        setVideoError('')
+        notify(`Qwen 已选择“${run.strategyName}”，确认预算后开始生成`)
         window.scrollTo({ top: 0, behavior: 'smooth' })
         setAgentLaunching(false)
         return
@@ -260,6 +247,48 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
     setPlannerProvider('local-rules')
     simulateGeneration(draft)
     setAgentLaunching(false)
+  }
+
+  const startRealVideo = async () => {
+    if (!backendConnected || ['submitted', 'queued', 'processing'].includes(videoTask?.status || '')) return
+    setStage('generate')
+    const duration = Math.min(15, Math.max(4, totalDuration || 4))
+    const prompt = [
+      brief.goal,
+      `商品：${brief.product || '商品'}。品牌：${brief.brand || '小店'}。`,
+      brief.sellingPoint ? `核心卖点：${brief.sellingPoint}。` : '',
+      `画面规划：${shots.map((shot) => `${shot.title}：${shot.scene}；${shot.camera}`).join(' ')}`,
+      '真实商业广告质感，主体造型稳定，镜头运动平稳，不在画面中生成文字、价格或标志。',
+    ].filter(Boolean).join(' ')
+    setVideoError('')
+    setShots((current) => current.map((shot) => ({ ...shot, status: 'queued', progress: 8 })))
+    try {
+      const task = await createVideoTask(prompt, duration, videoSettings.aspectRatio)
+      setVideoTask(task)
+      setShots((current) => current.map((shot) => ({ ...shot, status: 'generating', progress: 45 })))
+      const timer = window.setInterval(async () => {
+        try {
+          const current = await getVideoTask(task.task_id)
+          setVideoTask(current)
+          if (current.status === 'succeeded') {
+            window.clearInterval(timer)
+            setShots((items) => items.map((shot) => ({ ...shot, status: 'review', progress: 100 })))
+            notify('H3 Lite 预览生成完成')
+          } else if (current.status === 'failed' || current.status === 'cancelled') {
+            window.clearInterval(timer)
+            setVideoError(current.error || '视频生成失败，请稍后重试')
+            setShots((items) => items.map((shot) => ({ ...shot, status: 'retry', progress: 0 })))
+          }
+        } catch (reason) {
+          window.clearInterval(timer)
+          setVideoError(reason instanceof Error ? reason.message : '任务状态查询失败')
+        }
+      }, 4000)
+      timers.current.push(timer)
+    } catch (reason) {
+      setVideoError(reason instanceof Error ? reason.message : '视频任务创建失败')
+      setShots((current) => current.map((shot) => ({ ...shot, status: 'ready', progress: 0 })))
+    }
   }
 
   const retryShot = (id: string) => {
@@ -327,13 +356,13 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
         {stage === 'brief' && <BriefStep brief={brief} setBrief={setBrief} assets={assets} setAssets={setAssets} handleAssets={handleAssets} videoSettings={videoSettings} onLaunch={runAgent} briefReady={briefReady} launching={agentLaunching} />}
         {stage === 'concept' && <ConceptStep brief={brief} concepts={conceptOptions} selected={selectedConcept} onSelect={(concept) => { setSelectedConceptId(concept.id); setShots([]) }} onRefresh={() => { setSelectedConceptId('emotion'); setShots([]); notify('已根据当前商品信息更新三套方向') }} />}
         {stage === 'storyboard' && <StoryboardStep shots={shots} updateShot={updateShot} removeShot={removeShot} addShot={addShot} totalDuration={totalDuration} plannerProvider={plannerProvider} />}
-        {stage === 'generate' && <GenerateStep shots={shots} retryShot={retryShot} completion={completion} concept={selectedConcept} onEditConcept={() => goTo('concept')} onEditStoryboard={() => goTo('storyboard')} backendConnected={backendConnected} plannerProvider={plannerProvider} />}
-        {stage === 'export' && <ExportStep brief={brief} shots={shots} totalDuration={totalDuration} notify={notify} videoSettings={videoSettings} />}
+        {stage === 'generate' && <GenerateStep shots={shots} retryShot={retryShot} completion={completion} concept={selectedConcept} onEditConcept={() => goTo('concept')} onEditStoryboard={() => goTo('storyboard')} backendConnected={backendConnected} plannerProvider={plannerProvider} videoTask={videoTask} videoError={videoError} />}
+        {stage === 'export' && <ExportStep brief={brief} shots={shots} totalDuration={totalDuration} notify={notify} videoSettings={videoSettings} videoUrl={videoTask?.video_url || ''} />}
       </main>
 
       <aside className="inspector">
         <div className="inspector-title"><span><SlidersHorizontal size={15} />生成设置</span><button aria-label="设置"><Settings2 size={15} /></button></div>
-        <div className={`model-select ${hasBrief ? '' : 'empty'}`}><small>视频模型</small><strong>{hasBrief ? 'MiniMax H3 Lite' : '尚未匹配'}</strong><span>{hasBrief ? '480P · API 待接入' : '待输入'}</span>{!hasBrief && <p>填写创作意图后自动匹配</p>}</div>
+        <div className={`model-select ${hasBrief ? '' : 'empty'}`}><small>视频模型</small><strong>{hasBrief ? 'MiniMax H3 Lite' : '尚未匹配'}</strong><span>{hasBrief ? '480P · 已接入真实 API' : '待输入'}</span>{!hasBrief && <p>填写创作意图后自动匹配</p>}</div>
         <div className="settings-group">
           <span className="inspector-label">创作设置</span>
           <label><span>画幅</span><select value={videoSettings.aspectRatio} onChange={(e) => setVideoSettings({ ...videoSettings, aspectRatio: e.target.value as VideoSettings['aspectRatio'] })}><option>9:16</option><option>16:9</option><option>1:1</option></select></label>
@@ -366,9 +395,11 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
         <button className="secondary-button" onClick={stage === 'generate' ? () => goTo('brief') : previous} disabled={stage === 'brief'}><ArrowLeft size={17} />{stage === 'generate' ? '修改需求' : '上一步'}</button>
         <span className="action-hint">{stages[stageIndex(stage)].helper}</span>
         {stage === 'storyboard' ? (
-          <button className="primary-button" onClick={() => simulateGeneration()}><Sparkles size={17} />确认预算并生成</button>
+          <button className="primary-button" onClick={startRealVideo} disabled={!backendConnected}><Sparkles size={17} />确认预算并生成</button>
         ) : stage === 'generate' ? (
-          <button className="primary-button" onClick={() => goTo('export')} disabled={completion < shots.length}><Film size={17} />合成预览</button>
+          videoTask?.status === 'succeeded'
+            ? <button className="primary-button" onClick={() => goTo('export')}><Film size={17} />查看成片</button>
+            : <button className="primary-button" onClick={startRealVideo} disabled={!backendConnected || ['submitted', 'queued', 'processing'].includes(videoTask?.status || '')}>{['submitted', 'queued', 'processing'].includes(videoTask?.status || '') ? <><LoaderCircle className="spin" size={17} />H3 Lite 生成中</> : <><Sparkles size={17} />确认约 ¥{(Math.min(15, Math.max(4, totalDuration || 4)) * .18).toFixed(2)} 并生成</>}</button>
         ) : stage === 'export' ? (
           <button className="primary-button" onClick={() => notify('演示版已准备导出')}><Download size={17} />导出 MP4</button>
         ) : stage === 'brief' ? (
@@ -514,12 +545,13 @@ function StoryboardStep({ shots, updateShot, removeShot, addShot, totalDuration,
   </section>
 }
 
-function GenerateStep({ shots, retryShot, completion, concept, onEditConcept, onEditStoryboard, backendConnected, plannerProvider }: {
+function GenerateStep({ shots, retryShot, completion, concept, onEditConcept, onEditStoryboard, backendConnected, plannerProvider, videoTask, videoError }: {
   shots: Shot[]; retryShot: (id: string) => void; completion: number; concept: Concept;
-  onEditConcept: () => void; onEditStoryboard: () => void; backendConnected: boolean; plannerProvider: string
+  onEditConcept: () => void; onEditStoryboard: () => void; backendConnected: boolean; plannerProvider: string;
+  videoTask: VideoTaskResponse | null; videoError: string
 }) {
   return <section>
-    <StepHeading kicker="导演 Agent" title={completion === shots.length ? '初版方案已经准备好。' : '你可以先离开，Agent 正在制作。'} copy={plannerProvider.startsWith('groq:qwen') ? 'Qwen 已完成策略选择、分镜规划与工具分配；视频生成与合成当前仍为模拟任务。' : 'Agent 已完成策略选择、分镜规划与工具分配；视频生成与合成当前仍为模拟任务。'} />
+    <StepHeading kicker="导演 Agent" title={videoTask?.status === 'succeeded' ? '真实视频已经生成。' : videoTask ? '你可以先离开，H3 Lite 正在制作。' : '方案已就绪，确认预算后开始生成。'} copy={plannerProvider.startsWith('groq:qwen') ? 'Qwen 已完成策略选择、分镜规划与工具分配；确认预算后将调用 MiniMax H3 Lite 生成真实视频。' : 'Agent 已完成策略选择、分镜规划与工具分配；确认预算后调用真实视频模型。'} />
     <div className="agent-plan">
       <div className="agent-plan-head"><span><Sparkles size={15} />本次自动决策</span><small>可解释、可修改</small></div>
       <div className="agent-plan-grid">
@@ -534,13 +566,15 @@ function GenerateStep({ shots, retryShot, completion, concept, onEditConcept, on
       <span className="done"><Check size={13} />生成并校验分镜</span>
       <span className={completion === shots.length ? 'done' : 'running'}>{completion === shots.length ? <Check size={13} /> : <LoaderCircle className="spin" size={13} />}生成镜头与合成</span>
     </div>
-    <div className="generation-summary"><div><strong>{completion}/{shots.length}</strong><span>镜头完成</span></div><div className="overall-progress"><span style={{ width: `${shots.length ? completion / shots.length * 100 : 0}%` }} /></div><small>{backendConnected ? `${plannerProvider.startsWith('groq:qwen') ? 'Qwen 策划' : plannerProvider === 'mock-fallback' ? '规则回退' : '后端策划'} · H3 Lite 480P 待接入` : '本地演示 · 不产生费用'}</small></div>
+    <div className="generation-summary"><div><strong>{completion}/{shots.length}</strong><span>镜头完成</span></div><div className="overall-progress"><span style={{ width: `${shots.length ? completion / shots.length * 100 : 0}%` }} /></div><small>{backendConnected ? `${plannerProvider.startsWith('groq:qwen') ? 'Qwen 策划' : plannerProvider === 'mock-fallback' ? '规则回退' : '后端策划'} · H3 Lite 480P 已连接` : '本地演示 · 不产生费用'}</small></div>
+    {videoError && <div className="video-task-error"><ShieldAlert size={16} /><span><strong>生成未完成</strong>{videoError}</span></div>}
+    {videoTask?.video_url && <div className="real-video-result"><div><span>真实模型结果</span><strong>MiniMax H3 Lite · 480P</strong></div><video src={videoTask.video_url} controls playsInline /></div>}
     <div className="job-list">
       {shots.map((shot) => <article key={shot.id} className="job-row">
         <div className="job-thumbnail"><span>{shot.order}</span><Film size={18} /></div>
         <div className="job-copy"><strong>{shot.title}</strong><span>{shot.duration} 秒 · {shot.camera}</span><div className="shot-progress"><span style={{ width: `${shot.progress}%` }} /></div></div>
         <div className={`job-status ${shot.status}`}>
-          {shot.status === 'review' ? <><Check size={15} />待复核</> : shot.status === 'generating' ? <><LoaderCircle className="spin" size={15} />生成中</> : '排队中'}
+          {shot.status === 'review' ? <><Check size={15} />待复核</> : shot.status === 'generating' ? <><LoaderCircle className="spin" size={15} />生成中</> : shot.status === 'ready' ? '等待确认' : shot.status === 'retry' ? '需要重试' : '排队中'}
         </div>
         <button className="retry-button" disabled={shot.status !== 'review'} onClick={() => retryShot(shot.id)}><RefreshCw size={14} />重试</button>
       </article>)}
@@ -548,15 +582,15 @@ function GenerateStep({ shots, retryShot, completion, concept, onEditConcept, on
   </section>
 }
 
-function ExportStep({ brief, shots, totalDuration, notify, videoSettings }: { brief: Brief; shots: Shot[]; totalDuration: number; notify: (message: string) => void; videoSettings: VideoSettings }) {
+function ExportStep({ brief, shots, totalDuration, notify, videoSettings, videoUrl }: { brief: Brief; shots: Shot[]; totalDuration: number; notify: (message: string) => void; videoSettings: VideoSettings; videoUrl: string }) {
   const [playing, setPlaying] = useState(false)
   return <section>
-    <StepHeading kicker="成片预览" title="交付前，再看最后一遍。" copy="这一页模拟云端FFmpeg合成结果。视频API接入后，画面会替换为真实镜头，文字与Logo仍由合成层准确处理。" />
+    <StepHeading kicker="成片预览" title="交付前，再看最后一遍。" copy="当前展示 H3 Lite 生成的真实画面；下一阶段将接入云端 FFmpeg，准确叠加字幕、价格与 Logo。" />
     <div className="export-layout">
       <div className={`phone-preview ${playing ? 'playing' : ''}`}>
-        <div className="preview-scene"><div className="sun-disc" /><div className="cup"><span /></div><div className="preview-grain" /></div>
+        {videoUrl ? <video className="final-video" src={videoUrl} controls autoPlay={playing} playsInline /> : <div className="preview-scene"><div className="sun-disc" /><div className="cup"><span /></div><div className="preview-grain" /></div>}
         <div className="preview-copy"><small>{brief.brand}</small><strong>{brief.product}</strong><span>{brief.price}</span><p>{brief.cta}</p></div>
-        <button className="play-button" onClick={() => setPlaying(!playing)} aria-label={playing ? '暂停预览' : '播放预览'}>{playing ? <span className="pause-icon">Ⅱ</span> : <Play fill="currentColor" size={24} />}</button>
+        {!videoUrl && <button className="play-button" onClick={() => setPlaying(!playing)} aria-label={playing ? '暂停预览' : '播放预览'}>{playing ? <span className="pause-icon">Ⅱ</span> : <Play fill="currentColor" size={24} />}</button>}
         <div className="preview-timeline"><span className={playing ? 'animate' : ''} /></div>
       </div>
       <div className="export-panel">
