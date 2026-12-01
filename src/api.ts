@@ -12,7 +12,7 @@ type ApiShot = {
 
 type ProjectResponse = {
   id: string
-  plan: { strategy_id: string; strategy_name: string; shots: ApiShot[]; estimated_cost: number } | null
+  plan: { strategy_id: string; strategy_name: string; shots: ApiShot[]; estimated_cost: number; planner_provider: string } | null
 }
 
 export type JobResponse = {
@@ -63,6 +63,7 @@ export const createAgentRun = async (brief: Brief, assetCount: number) => {
     jobId: job.id,
     strategyId: project.plan.strategy_id,
     strategyName: project.plan.strategy_name,
+    plannerProvider: project.plan.planner_provider,
     shots: project.plan.shots.map(mapShot),
   }
 }
