@@ -87,6 +87,8 @@ pnpm build
 
 默认真实导演模型为 Groq 免费层托管的 Qwen 3.8 27B，通过 OpenAI 兼容接口和 Structured Outputs 生成符合 `PlanResponse` 的五镜头方案。设置 `GROQ_API_KEY`、`DIRECTOR_PROVIDER=groq` 和 `DIRECTOR_MODEL=qwen/qwen3.8-27b` 后启用；未配置、请求失败或免费额度受限时自动回退 Mock，不产生模型费用。应用会校验镜头数量并重新计算成本。原有 `DIRECTOR_PROVIDER=openai` 仍可选。
 
+Qwen 调用采用非思考模式以控制延迟和 Token 消耗，失败时最多重试一次；日志仅记录模型、错误类型、状态码、尝试次数与耗时，不记录 Prompt、账号、令牌或模型密钥。素材提示词只允许引用实际存在的素材编号，未知素材必须标记为待上传。
+
 ## 产品主张
 
 小店导演不是“再做一个文生视频输入框”，而是把商家的业务目标翻译成可执行的创作流程：
