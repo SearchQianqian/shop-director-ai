@@ -1,4 +1,4 @@
-from app.director import create_plan
+from app.director import create_plan, director_user_prompt
 from app.schemas import BriefInput
 
 
@@ -24,4 +24,11 @@ def test_openai_configuration_can_fall_back_without_key() -> None:
 def test_groq_configuration_can_fall_back_without_key() -> None:
     plan = create_plan(BriefInput(product="测试商品"), 0, "groq", api_key="", fallback_to_mock=True)
     assert plan.planner_provider == "mock-fallback"
+
+
+def test_prompt_forbids_inventing_unseen_assets() -> None:
+    prompt = director_user_prompt(BriefInput(product="测试商品"), 2)
+    assert "已上传素材 01、已上传素材 02" in prompt
+    assert "不得猜测素材画面" in prompt
+    assert "已上传素材 03" not in prompt
 
