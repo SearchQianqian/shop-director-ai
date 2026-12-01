@@ -29,6 +29,13 @@ def test_groq_configuration_can_fall_back_without_key() -> None:
 def test_prompt_forbids_inventing_unseen_assets() -> None:
     prompt = director_user_prompt(BriefInput(product="测试商品"), 2)
     assert "已上传素材 01、已上传素材 02" in prompt
-    assert "不得猜测素材画面" in prompt
+    assert "不得猜素材画面" in prompt
     assert "已上传素材 03" not in prompt
+
+
+def test_prompt_omits_backend_generated_fields() -> None:
+    prompt = director_user_prompt(BriefInput(product="测试商品"), 0)
+    assert "estimated_cost" not in prompt
+    assert "planner_provider" not in prompt
+    assert "retry_count" not in prompt
 
