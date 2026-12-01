@@ -5,6 +5,7 @@ from .schemas import BriefInput, PlanResponse, ShotPlan
 
 
 logger = logging.getLogger("shop_director.director")
+logger.setLevel(logging.INFO)
 
 
 RATES = {"文生视频": 0.26, "图生视频": 0.29, "真实素材运镜": 0.08, "确定性合成": 0.02}
