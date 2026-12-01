@@ -87,3 +87,20 @@ class JobResponse(BaseModel):
     shots: list[JobShotStatus]
     provider: str
 
+
+class VideoTaskCreate(BaseModel):
+    prompt: str = Field(min_length=1, max_length=7000)
+    duration: int = Field(default=4, ge=4, le=15)
+    ratio: Literal["9:16", "16:9", "1:1", "4:3", "3:4", "21:9"] = "9:16"
+    generate_audio: bool = False
+
+
+class VideoTaskResponse(BaseModel):
+    task_id: str
+    status: Literal["submitted", "queued", "processing", "succeeded", "failed", "cancelled"]
+    video_url: str | None = None
+    error: str | None = None
+    model: str = "MiniMax-H3-Lite"
+    resolution: str = "480P"
+    estimated_cost_usd: float = 0.0
+

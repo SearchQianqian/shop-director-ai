@@ -13,6 +13,10 @@ class Settings(BaseSettings):
     groq_base_url: str = "https://api.groq.com/openai/v1"
     director_fallback_to_mock: bool = True
     video_provider: str = "mock"
+    minimax_api_key: str = ""
+    minimax_base_url: str = "https://api.minimax.io"
+    minimax_video_model: str = "MiniMax-H3-Lite"
+    minimax_video_resolution: str = "480P"
     ark_api_key: str = ""
     auth_required: bool = False
     auth_email: str = ""

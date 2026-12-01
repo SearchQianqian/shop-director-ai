@@ -4,7 +4,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from .config import get_settings
 from .auth import issue_token, require_auth, validate_credentials
 from .director import create_plan
-from .schemas import AuthLogin, AuthToken, AssetCreate, JobResponse, PlanResponse, ProjectCreate, ProjectResponse
+from .schemas import (AuthLogin, AuthToken, AssetCreate, JobResponse, PlanResponse,
+                      ProjectCreate, ProjectResponse, VideoTaskCreate, VideoTaskResponse)
+from .minimax_video import MiniMaxVideoClient, MiniMaxVideoError
 from .store import store
 
 
@@ -17,7 +19,8 @@ app.add_middleware(CORSMiddleware, allow_origins=settings.origins, allow_credent
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "director_provider": settings.director_provider,
-            "video_provider": settings.video_provider}
+            "video_provider": settings.video_provider,
+            "minimax_configured": str(bool(settings.minimax_api_key)).lower()}
 
 
 @app.get("/auth/status")
@@ -88,4 +91,29 @@ def get_job(job_id: str, _: str = Depends(require_auth)) -> JobResponse:
     if job_id not in store.jobs:
         raise HTTPException(status_code=404, detail="Job not found")
     return store.get_job(job_id)
+
+
+def minimax_client() -> MiniMaxVideoClient:
+    return MiniMaxVideoClient(
+        settings.minimax_api_key,
+        base_url=settings.minimax_base_url,
+        model=settings.minimax_video_model,
+        resolution=settings.minimax_video_resolution,
+    )
+
+
+@app.post("/api/videos", response_model=VideoTaskResponse, status_code=202)
+def create_video_task(payload: VideoTaskCreate, _: str = Depends(require_auth)) -> VideoTaskResponse:
+    try:
+        return minimax_client().create_task(payload)
+    except MiniMaxVideoError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.get("/api/videos/{task_id}", response_model=VideoTaskResponse)
+def get_video_task(task_id: str, _: str = Depends(require_auth)) -> VideoTaskResponse:
+    try:
+        return minimax_client().query_task(task_id)
+    except MiniMaxVideoError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
 
