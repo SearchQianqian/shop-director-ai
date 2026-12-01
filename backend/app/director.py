@@ -11,20 +11,20 @@ logger.setLevel(logging.INFO)
 RATES = {"文生视频": 0.26, "图生视频": 0.29, "真实素材运镜": 0.08, "确定性合成": 0.02}
 
 DIRECTOR_SYSTEM_PROMPT = (
-    "你是服务小店商家的短视频导演。把经营目标转成一套可执行、可信、低成本的五镜头方案。"
-    "总时长控制在15到30秒；价格、优惠、品牌事实只能来自输入；精确文字放在overlay中，"
-    "不要要求视频模型直接生成文字；优先使用真实素材，并明确每个镜头的风险。"
+    "你是小店短视频导演。只输出JSON。把经营目标转成可信、低成本的5镜头方案；"
+    "总时长15-30秒；价格/优惠/品牌事实只能来自输入；精确文字放overlay；优先真实素材。"
 )
 
 
 def director_user_prompt(brief: BriefInput, asset_count: int) -> str:
     allowed_sources = "、".join(f"已上传素材 {index:02d}" for index in range(1, asset_count + 1)) or "无"
     return (
-        f"商家信息：{brief.model_dump_json(exclude_none=True)}\n"
-        f"已上传真实素材数量：{asset_count}\n"
-        f"允许引用的真实素材编号：{allowed_sources}。没有提供素材内容描述，因此不得猜测素材画面；"
-        "不能确认的镜头必须把source写成‘待上传：具体素材需求’。\n"
-        "请输出一套完整的五镜头竖屏短视频方案。"
+        f"输入={brief.model_dump_json(exclude_defaults=True)}；素材={allowed_sources}。"
+        "不得猜素材画面；不能确认则source='待上传：具体需求'。"
+        "输出键：strategy_id(emotion/proof/conversion),strategy_name,rationale,shots。"
+        "shots必须5项，每项仅含title,duration,scene,camera,overlay,purpose,evidence,source,"
+        "generation_method(文生视频/图生视频/真实素材运镜/确定性合成),risk_level(低/中/高),risk_note。"
+        "文案简洁，每字段尽量不超过35字。"
     )
 
 
@@ -131,24 +131,28 @@ def create_groq_plan(brief: BriefInput, asset_count: int, model: str, api_key: s
     last_error: Exception | None = None
     for attempt in range(1, 3):
         try:
-            completion = client.chat.completions.parse(
+            completion = client.chat.completions.create(
                 model=model,
                 messages=[
                     {"role": "system", "content": DIRECTOR_SYSTEM_PROMPT},
                     {"role": "user", "content": director_user_prompt(brief, asset_count)},
                 ],
-                response_format=PlanResponse,
+                response_format={"type": "json_object"},
                 reasoning_effort="none",
                 temperature=0.3 if attempt == 1 else 0.1,
+                max_completion_tokens=2400,
                 timeout=45,
             )
-            plan = completion.choices[0].message.parsed
-            if plan is None:
-                refusal = completion.choices[0].message.refusal
-                raise RuntimeError(f"Qwen returned no structured plan: {refusal or 'empty response'}")
+            content = completion.choices[0].message.content
+            if not content:
+                raise RuntimeError("Qwen returned an empty JSON response")
+            plan = PlanResponse.model_validate_json(content)
             normalized = normalize_plan(plan, f"groq:{model}")
-            logger.info("director_success provider=groq model=%s attempt=%s latency_ms=%s request_id=%s",
-                        model, attempt, round((time.monotonic() - started_at) * 1000), completion.id)
+            usage = completion.usage
+            logger.info("director_success provider=groq model=%s attempt=%s latency_ms=%s request_id=%s prompt_tokens=%s completion_tokens=%s total_tokens=%s",
+                        model, attempt, round((time.monotonic() - started_at) * 1000), completion.id,
+                        getattr(usage, "prompt_tokens", None), getattr(usage, "completion_tokens", None),
+                        getattr(usage, "total_tokens", None))
             return normalized
         except Exception as exc:
             last_error = exc
@@ -157,11 +161,16 @@ def create_groq_plan(brief: BriefInput, asset_count: int, model: str, api_key: s
                            model, attempt, type(exc).__name__, status_code)
             if attempt == 1:
                 response = getattr(exc, "response", None)
-                retry_after = response.headers.get("retry-after") if response is not None else None
+                retry_after = None
+                if response is not None:
+                    retry_after = (response.headers.get("retry-after") or
+                                   response.headers.get("x-ratelimit-reset-tokens"))
                 try:
-                    delay = min(float(retry_after), 12.0) if retry_after else 1.0
+                    raw_delay = str(retry_after).lower().removesuffix("ms").removesuffix("s")
+                    delay = float(raw_delay) / (1000 if str(retry_after).lower().endswith("ms") else 1)
+                    delay = min(delay, 30.0)
                 except (TypeError, ValueError):
-                    delay = 1.0
+                    delay = 3.0
                 time.sleep(max(delay, 0.0))
     assert last_error is not None
     raise last_error
