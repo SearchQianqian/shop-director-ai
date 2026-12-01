@@ -125,6 +125,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const [agentLaunching, setAgentLaunching] = useState(false)
   const [backendConnected, setBackendConnected] = useState(false)
+  const [plannerProvider, setPlannerProvider] = useState('local-rules')
   const [videoSettings, setVideoSettings] = useState<VideoSettings>({
     aspectRatio: '9:16', resolution: '1080P', frameRate: 30,
     targetDuration: '自动', quality: '高清', codec: 'H.264',
@@ -238,6 +239,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
         const run = await createAgentRun(brief, assets.length)
         setSelectedConceptId(run.strategyId)
         setBackendConnected(true)
+        setPlannerProvider(run.plannerProvider)
         setStage('generate')
         setShots(run.shots.map((shot) => ({ ...shot, status: 'queued', progress: 8 })))
         pollBackendJob(run.jobId)
@@ -254,6 +256,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
     const draft = buildShots(brief, inferredConcept, assets.length)
     setSelectedConceptId(inferredConcept.id)
     setBackendConnected(false)
+    setPlannerProvider('local-rules')
     simulateGeneration(draft)
     setAgentLaunching(false)
   }
@@ -322,8 +325,8 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
       <main className="workspace">
         {stage === 'brief' && <BriefStep brief={brief} setBrief={setBrief} assets={assets} setAssets={setAssets} handleAssets={handleAssets} videoSettings={videoSettings} onLaunch={runAgent} briefReady={briefReady} launching={agentLaunching} />}
         {stage === 'concept' && <ConceptStep brief={brief} concepts={conceptOptions} selected={selectedConcept} onSelect={(concept) => { setSelectedConceptId(concept.id); setShots([]) }} onRefresh={() => { setSelectedConceptId('emotion'); setShots([]); notify('已根据当前商品信息更新三套方向') }} />}
-        {stage === 'storyboard' && <StoryboardStep shots={shots} updateShot={updateShot} removeShot={removeShot} addShot={addShot} totalDuration={totalDuration} />}
-        {stage === 'generate' && <GenerateStep shots={shots} retryShot={retryShot} completion={completion} concept={selectedConcept} onEditConcept={() => goTo('concept')} onEditStoryboard={() => goTo('storyboard')} backendConnected={backendConnected} />}
+        {stage === 'storyboard' && <StoryboardStep shots={shots} updateShot={updateShot} removeShot={removeShot} addShot={addShot} totalDuration={totalDuration} plannerProvider={plannerProvider} />}
+        {stage === 'generate' && <GenerateStep shots={shots} retryShot={retryShot} completion={completion} concept={selectedConcept} onEditConcept={() => goTo('concept')} onEditStoryboard={() => goTo('storyboard')} backendConnected={backendConnected} plannerProvider={plannerProvider} />}
         {stage === 'export' && <ExportStep brief={brief} shots={shots} totalDuration={totalDuration} notify={notify} videoSettings={videoSettings} />}
       </main>
 
@@ -469,8 +472,8 @@ function ConceptStep({ brief, concepts, selected, onSelect, onRefresh }: {
   </section>
 }
 
-function StoryboardStep({ shots, updateShot, removeShot, addShot, totalDuration }: {
-  shots: Shot[]; updateShot: (id: string, patch: Partial<Shot>) => void; removeShot: (id: string) => void; addShot: () => void; totalDuration: number
+function StoryboardStep({ shots, updateShot, removeShot, addShot, totalDuration, plannerProvider }: {
+  shots: Shot[]; updateShot: (id: string, patch: Partial<Shot>) => void; removeShot: (id: string) => void; addShot: () => void; totalDuration: number; plannerProvider: string
 }) {
   const covered = shots.filter((shot) => shot.evidence && shot.evidence !== '待指定').length
   const highRisk = shots.filter((shot) => shot.riskLevel === '高').length
@@ -479,7 +482,7 @@ function StoryboardStep({ shots, updateShot, removeShot, addShot, totalDuration 
 
   return <section className="storyboard-stage">
     <StepHeading kicker="可审核分镜" title="每一镜，都要有拍它的理由。" copy={`当前 ${shots.length} 个镜头，共 ${totalDuration} 秒。先核对卖点、素材和风险，再把预算交给模型。`} />
-    <div className="draft-origin"><Sparkles size={14} /><span><strong>规则草案（演示）</strong>当前由商品信息与所选创意自动生成，不是用户逐项填写，也尚未调用大模型；所有字段均可编辑。</span></div>
+    <div className="draft-origin"><Sparkles size={14} /><span><strong>{plannerProvider.startsWith('groq:qwen') ? 'Qwen 智能策划' : plannerProvider === 'mock-fallback' ? '安全回退方案' : '本地规则草案'}</strong>{plannerProvider.startsWith('groq:qwen') ? '已由 Qwen 理解经营目标并生成分镜，所有字段仍可审核与修改。' : plannerProvider === 'mock-fallback' ? '语言模型暂时不可用，已自动切换为规则方案，避免任务中断。' : '当前由商品信息与创意规则生成，所有字段均可编辑。'}</span></div>
     <div className="evidence-dashboard">
       <div><FileCheck2 size={16} /><span><small>卖点覆盖</small><strong>{covered} / {shots.length} 镜有依据</strong></span></div>
       <div><Link2 size={16} /><span><small>素材就绪</small><strong>{readyAssets} / {shots.length} 镜已绑定</strong></span></div>
@@ -510,12 +513,12 @@ function StoryboardStep({ shots, updateShot, removeShot, addShot, totalDuration 
   </section>
 }
 
-function GenerateStep({ shots, retryShot, completion, concept, onEditConcept, onEditStoryboard, backendConnected }: {
+function GenerateStep({ shots, retryShot, completion, concept, onEditConcept, onEditStoryboard, backendConnected, plannerProvider }: {
   shots: Shot[]; retryShot: (id: string) => void; completion: number; concept: Concept;
-  onEditConcept: () => void; onEditStoryboard: () => void; backendConnected: boolean
+  onEditConcept: () => void; onEditStoryboard: () => void; backendConnected: boolean; plannerProvider: string
 }) {
   return <section>
-    <StepHeading kicker="导演 Agent" title={completion === shots.length ? '初版成片已经准备好。' : '你可以先离开，Agent 正在制作。'} copy="Agent 已完成策略选择、分镜规划与工具分配。当前版本模拟 API 任务；接入服务端后，这里会依次调用语言模型、视频模型与合成工具。" />
+    <StepHeading kicker="导演 Agent" title={completion === shots.length ? '初版方案已经准备好。' : '你可以先离开，Agent 正在制作。'} copy={plannerProvider.startsWith('groq:qwen') ? 'Qwen 已完成策略选择、分镜规划与工具分配；视频生成与合成当前仍为模拟任务。' : 'Agent 已完成策略选择、分镜规划与工具分配；视频生成与合成当前仍为模拟任务。'} />
     <div className="agent-plan">
       <div className="agent-plan-head"><span><Sparkles size={15} />本次自动决策</span><small>可解释、可修改</small></div>
       <div className="agent-plan-grid">
@@ -530,7 +533,7 @@ function GenerateStep({ shots, retryShot, completion, concept, onEditConcept, on
       <span className="done"><Check size={13} />生成并校验分镜</span>
       <span className={completion === shots.length ? 'done' : 'running'}>{completion === shots.length ? <Check size={13} /> : <LoaderCircle className="spin" size={13} />}生成镜头与合成</span>
     </div>
-    <div className="generation-summary"><div><strong>{completion}/{shots.length}</strong><span>镜头完成</span></div><div className="overall-progress"><span style={{ width: `${shots.length ? completion / shots.length * 100 : 0}%` }} /></div><small>{backendConnected ? 'FastAPI任务 · Mock视频Provider' : '本地演示 · 不产生费用'}</small></div>
+    <div className="generation-summary"><div><strong>{completion}/{shots.length}</strong><span>镜头完成</span></div><div className="overall-progress"><span style={{ width: `${shots.length ? completion / shots.length * 100 : 0}%` }} /></div><small>{backendConnected ? `${plannerProvider.startsWith('groq:qwen') ? 'Qwen 策划' : plannerProvider === 'mock-fallback' ? '规则回退' : '后端策划'} · Mock 视频生成` : '本地演示 · 不产生费用'}</small></div>
     <div className="job-list">
       {shots.map((shot) => <article key={shot.id} className="job-row">
         <div className="job-thumbnail"><span>{shot.order}</span><Film size={18} /></div>
