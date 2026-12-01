@@ -1,12 +1,16 @@
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 
 from .config import get_settings
 from .auth import issue_token, require_auth, validate_credentials
 from .director import create_plan
-from .schemas import (AuthLogin, AuthToken, AssetCreate, JobResponse, PlanResponse,
-                      ProjectCreate, ProjectResponse, VideoTaskCreate, VideoTaskResponse)
+from .schemas import (AudioTaskCreate, AudioTaskResponse, AuthLogin, AuthToken, AssetCreate,
+                      JobResponse, MediaMixCreate, MediaMixResponse, PlanResponse, ProjectCreate,
+                      ProjectResponse, VideoTaskCreate, VideoTaskResponse)
+from .minimax_audio import MiniMaxAudioClient, MiniMaxAudioError
 from .minimax_video import MiniMaxVideoClient, MiniMaxVideoError
+from .media_mix import MEDIA_DIR, MediaMixError, mix_media
 from .store import store
 
 
@@ -14,6 +18,7 @@ settings = get_settings()
 app = FastAPI(title="Shop Director API", version="0.1.0")
 app.add_middleware(CORSMiddleware, allow_origins=settings.origins, allow_credentials=True,
                    allow_methods=["*"], allow_headers=["*"])
+app.mount("/media", StaticFiles(directory=MEDIA_DIR), name="media")
 
 
 @app.get("/health")
@@ -116,4 +121,29 @@ def get_video_task(task_id: str, _: str = Depends(require_auth)) -> VideoTaskRes
         return minimax_client().query_task(task_id)
     except MiniMaxVideoError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/api/audio", response_model=AudioTaskResponse, status_code=201)
+def create_voiceover(payload: AudioTaskCreate, _: str = Depends(require_auth)) -> AudioTaskResponse:
+    try:
+        client = MiniMaxAudioClient(
+            settings.minimax_api_key,
+            base_url=settings.minimax_base_url,
+            model=settings.minimax_speech_model,
+            default_voice_id=settings.minimax_voice_id,
+        )
+        return client.create_voiceover(payload)
+    except MiniMaxAudioError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/api/mixes", response_model=MediaMixResponse, status_code=201)
+def create_media_mix(payload: MediaMixCreate, request: Request,
+                     _: str = Depends(require_auth)) -> MediaMixResponse:
+    try:
+        filename = mix_media(payload)
+    except MediaMixError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    base_url = str(request.base_url).rstrip("/")
+    return MediaMixResponse(media_url=f"{base_url}/media/{filename}")
 

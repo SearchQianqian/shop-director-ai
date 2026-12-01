@@ -20,6 +20,13 @@ export type Brief = {
   style: string
 }
 
+export type AudioPlan = {
+  voiceover: string
+  voiceStyle: string
+  bgmMood: string
+  soundEffects: string[]
+}
+
 export type Concept = {
   id: string
   strategy: string

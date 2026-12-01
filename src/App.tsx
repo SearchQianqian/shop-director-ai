@@ -8,9 +8,9 @@ import {
   ShieldAlert, ShieldCheck, SlidersHorizontal, Target,
 } from 'lucide-react'
 import { buildConcepts, demoBrief, initialBrief } from './data'
-import { backendEnabled, createAgentRun, createVideoTask, getVideoTask } from './api'
-import type { VideoTaskResponse } from './api'
-import type { Brief, Concept, GenerationMethod, Shot, Stage } from './types'
+import { backendEnabled, createAgentRun, createMediaMix, createVideoTask, createVoiceover, getVideoTask } from './api'
+import type { AudioTaskResponse, VideoTaskResponse } from './api'
+import type { AudioPlan, Brief, Concept, GenerationMethod, Shot, Stage } from './types'
 import type { VideoSettings } from './types'
 
 const stages: { id: Stage; label: string; helper: string }[] = [
@@ -131,6 +131,11 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
   const [plannerRationale, setPlannerRationale] = useState('')
   const [videoTask, setVideoTask] = useState<VideoTaskResponse | null>(null)
   const [videoError, setVideoError] = useState('')
+  const [audioPlan, setAudioPlan] = useState<AudioPlan>({ voiceover: '', voiceStyle: '自然、温暖、可信', bgmMood: '轻快、克制、不抢旁白', soundEffects: [] })
+  const [audioTask, setAudioTask] = useState<AudioTaskResponse | null>(null)
+  const [audioBusy, setAudioBusy] = useState(false)
+  const [mixing, setMixing] = useState(false)
+  const [mixedVideoUrl, setMixedVideoUrl] = useState('')
   const [videoSettings, setVideoSettings] = useState<VideoSettings>({
     aspectRatio: '9:16', resolution: '480P', frameRate: 30,
     targetDuration: '自动', quality: '高清', codec: 'H.264',
@@ -229,10 +234,13 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
         setBackendConnected(true)
         setPlannerProvider(run.plannerProvider)
         setPlannerRationale(run.rationale)
+        setAudioPlan(run.audioPlan)
         setStage('generate')
         setShots(run.shots.map((shot) => ({ ...shot, status: 'ready', progress: 0 })))
         setVideoTask(null)
         setVideoError('')
+        setAudioTask(null)
+        setMixedVideoUrl('')
         notify(`Qwen 已选择“${run.strategyName}”，确认预算后开始生成`)
         window.scrollTo({ top: 0, behavior: 'smooth' })
         setAgentLaunching(false)
@@ -248,6 +256,10 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
     setBackendConnected(false)
     setPlannerProvider('local-rules')
     setPlannerRationale('根据输入信息选择了风险最低、最容易验证的创意路径。')
+    setAudioPlan({
+      voiceover: `${brief.product || '这款商品'}，${brief.sellingPoint || '值得被认真看见'}。${brief.cta || '欢迎了解详情'}。`,
+      voiceStyle: '自然、温暖、可信', bgmMood: '轻快、生活感、克制', soundEffects: ['环境氛围声', '商品使用细节声'],
+    })
     simulateGeneration(draft)
     setAgentLaunching(false)
   }
@@ -301,6 +313,35 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
     notify(`正在重试，预计新增 ¥${estimateShotCost(target).toFixed(2)}`)
     const timer = window.setTimeout(() => updateShot(id, { status: 'review', progress: 100 }), 1800)
     timers.current.push(timer)
+  }
+
+  const generateVoiceover = async () => {
+    if (!audioPlan.voiceover.trim() || audioBusy) return
+    setAudioBusy(true)
+    try {
+      const result = await createVoiceover(audioPlan.voiceover.trim())
+      setAudioTask(result)
+      setMixedVideoUrl('')
+      notify('AI 旁白生成完成')
+    } catch (reason) {
+      notify(reason instanceof Error ? reason.message : '旁白生成失败')
+    } finally {
+      setAudioBusy(false)
+    }
+  }
+
+  const mixVoiceover = async () => {
+    if (!videoTask?.video_url || !audioTask?.audio_url || mixing) return
+    setMixing(true)
+    try {
+      const result = await createMediaMix(videoTask.video_url, audioTask.audio_url)
+      setMixedVideoUrl(result.media_url)
+      notify('旁白已合成到视频')
+    } catch (reason) {
+      notify(reason instanceof Error ? reason.message : '音视频合成失败')
+    } finally {
+      setMixing(false)
+    }
   }
 
   return (
@@ -359,8 +400,8 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
         {stage === 'brief' && <BriefStep brief={brief} setBrief={setBrief} assets={assets} setAssets={setAssets} handleAssets={handleAssets} videoSettings={videoSettings} onLaunch={runAgent} briefReady={briefReady} launching={agentLaunching} />}
         {stage === 'concept' && <ConceptStep brief={brief} concepts={conceptOptions} selected={selectedConcept} onSelect={(concept) => { setSelectedConceptId(concept.id); setShots([]) }} onRefresh={() => { setSelectedConceptId('emotion'); setShots([]); notify('已根据当前商品信息更新三套方向') }} />}
         {stage === 'storyboard' && <StoryboardStep shots={shots} updateShot={updateShot} removeShot={removeShot} addShot={addShot} totalDuration={totalDuration} plannerProvider={plannerProvider} />}
-        {stage === 'generate' && <GenerateStep brief={brief} shots={shots} updateShot={updateShot} removeShot={removeShot} addShot={addShot} retryShot={retryShot} completion={completion} concept={selectedConcept} onEditConcept={() => goTo('concept')} onEditStoryboard={() => goTo('storyboard')} backendConnected={backendConnected} plannerProvider={plannerProvider} plannerRationale={plannerRationale} videoTask={videoTask} videoError={videoError} />}
-        {stage === 'export' && <ExportStep brief={brief} shots={shots} totalDuration={totalDuration} notify={notify} videoSettings={videoSettings} videoUrl={videoTask?.video_url || ''} />}
+        {stage === 'generate' && <GenerateStep brief={brief} shots={shots} updateShot={updateShot} removeShot={removeShot} addShot={addShot} retryShot={retryShot} completion={completion} concept={selectedConcept} onEditConcept={() => goTo('concept')} onEditStoryboard={() => goTo('storyboard')} backendConnected={backendConnected} plannerProvider={plannerProvider} plannerRationale={plannerRationale} videoTask={videoTask} videoError={videoError} audioPlan={audioPlan} setAudioPlan={setAudioPlan} audioTask={audioTask} audioBusy={audioBusy} generateVoiceover={generateVoiceover} mixing={mixing} mixVoiceover={mixVoiceover} mixedVideoUrl={mixedVideoUrl} />}
+        {stage === 'export' && <ExportStep brief={brief} shots={shots} totalDuration={totalDuration} notify={notify} videoSettings={videoSettings} videoUrl={mixedVideoUrl || videoTask?.video_url || ''} />}
       </main>
 
       <aside className="inspector">
@@ -548,11 +589,13 @@ function StoryboardStep({ shots, updateShot, removeShot, addShot, totalDuration,
   </section>
 }
 
-function GenerateStep({ brief, shots, updateShot, removeShot, addShot, retryShot, completion, concept, onEditConcept, onEditStoryboard, backendConnected, plannerProvider, plannerRationale, videoTask, videoError }: {
+function GenerateStep({ brief, shots, updateShot, removeShot, addShot, retryShot, completion, concept, onEditConcept, onEditStoryboard, backendConnected, plannerProvider, plannerRationale, videoTask, videoError, audioPlan, setAudioPlan, audioTask, audioBusy, generateVoiceover, mixing, mixVoiceover, mixedVideoUrl }: {
   brief: Brief; shots: Shot[]; updateShot: (id: string, patch: Partial<Shot>) => void; removeShot: (id: string) => void; addShot: () => void;
   retryShot: (id: string) => void; completion: number; concept: Concept;
   onEditConcept: () => void; onEditStoryboard: () => void; backendConnected: boolean; plannerProvider: string;
-  plannerRationale: string; videoTask: VideoTaskResponse | null; videoError: string
+  plannerRationale: string; videoTask: VideoTaskResponse | null; videoError: string;
+  audioPlan: AudioPlan; setAudioPlan: (value: AudioPlan) => void; audioTask: AudioTaskResponse | null; audioBusy: boolean;
+  generateVoiceover: () => void; mixing: boolean; mixVoiceover: () => void; mixedVideoUrl: string
 }) {
   const pending = ['submitted', 'queued', 'processing'].includes(videoTask?.status || '')
   return <section>
@@ -604,6 +647,21 @@ function GenerateStep({ brief, shots, updateShot, removeShot, addShot, retryShot
         <button className="inline-add-shot" onClick={addShot}><Plus size={15} />补充一个镜头</button>
       </div>
     </details>
+    <section className="sound-plan">
+      <div className="sound-plan-head"><span><Layers3 size={15} />声音导演</span><small>Qwen 方案 · 可编辑</small></div>
+      <div className="sound-plan-grid">
+        <label className="voiceover-field"><span>旁白文案</span><textarea rows={3} value={audioPlan.voiceover} onChange={(event) => setAudioPlan({ ...audioPlan, voiceover: event.target.value })} /></label>
+        <label><span>声音风格</span><input value={audioPlan.voiceStyle} onChange={(event) => setAudioPlan({ ...audioPlan, voiceStyle: event.target.value })} /></label>
+        <label><span>音乐氛围</span><input value={audioPlan.bgmMood} onChange={(event) => setAudioPlan({ ...audioPlan, bgmMood: event.target.value })} /></label>
+        <label className="sound-effects-field"><span>环境音建议</span><input value={audioPlan.soundEffects.join('、')} onChange={(event) => setAudioPlan({ ...audioPlan, soundEffects: event.target.value.split(/[、,，]/).map((item) => item.trim()).filter(Boolean) })} /></label>
+      </div>
+      <div className="sound-plan-actions">
+        <div><strong>MiniMax Speech 02 Turbo</strong><span>预计约 ¥{(audioPlan.voiceover.length * .00006 * 7.2).toFixed(3)} · 点击后才计费</span></div>
+        <button onClick={generateVoiceover} disabled={!audioPlan.voiceover.trim() || audioBusy}>{audioBusy ? <><LoaderCircle className="spin" size={14} />生成旁白中</> : <><Sparkles size={14} />确认并生成旁白</>}</button>
+      </div>
+      {audioTask?.audio_url && <div className="audio-result"><div><span>旁白试听</span><small>{audioTask.model} · {(audioTask.duration_ms / 1000).toFixed(1)} 秒</small></div><audio src={audioTask.audio_url} controls /><button onClick={mixVoiceover} disabled={!videoTask?.video_url || mixing || Boolean(mixedVideoUrl)}>{mixedVideoUrl ? <><Check size={14} />已合成声音</> : mixing ? <><LoaderCircle className="spin" size={14} />FFmpeg 合成中</> : <><Layers3 size={14} />合成到视频</>}</button></div>}
+      <p className="sound-roadmap">当前版本先完成可控旁白；背景音乐与环境音已经进入声音方案，下一步接入版权安全素材库后参与混音。</p>
+    </section>
     <div className="job-list">
       {shots.map((shot) => <article key={shot.id} className="job-row">
         <div className="job-thumbnail"><span>{shot.order}</span><Film size={18} /></div>

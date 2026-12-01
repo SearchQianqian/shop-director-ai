@@ -1,7 +1,7 @@
 import logging
 import time
 
-from .schemas import BriefInput, PlanResponse, ShotPlan
+from .schemas import AudioPlan, BriefInput, PlanResponse, ShotPlan
 
 
 logger = logging.getLogger("shop_director.director")
@@ -26,7 +26,8 @@ def director_user_prompt(brief: BriefInput, asset_count: int) -> str:
     return (
         f"输入={brief.model_dump_json(exclude_defaults=True)}；素材={allowed_sources}。"
         "不得猜素材画面；不能确认则source='待上传：具体需求'。"
-        "输出键：strategy_id(emotion/proof/conversion),strategy_name,rationale,shots。"
+        "输出键：strategy_id(emotion/proof/conversion),strategy_name,rationale,audio_plan,shots。"
+        "audio_plan仅含voiceover(50字内旁白),voice_style,bgm_mood,sound_effects(最多3项)。"
         "shots必须5项，每项仅含title,duration,scene,camera,overlay,purpose,evidence,source,"
         "generation_method(文生视频/图生视频/真实素材运镜/确定性合成),risk_level(低/中/高),risk_note。"
         "文案简洁，每字段尽量不超过35字。"
@@ -94,7 +95,14 @@ def create_mock_plan(brief: BriefInput, asset_count: int, provider: str = "mock"
                  generation_method="确定性合成", risk_level="低", risk_note="文字由合成层叠加，不让视频模型生成"),
     ]
     cost = round(sum(estimate_shot_cost(shot) for shot in shots), 2)
+    audio_plan = AudioPlan(
+        voiceover=f"{product}，{evidence}。{action}。",
+        voice_style="自然、温暖、可信",
+        bgm_mood="轻快、生活感、克制",
+        sound_effects=["环境氛围声", "商品使用细节声"],
+    )
     return PlanResponse(strategy_id=strategy_id, strategy_name=strategy_name, rationale=rationale,
+                        audio_plan=audio_plan,
                         shots=shots, estimated_cost=cost, planner_provider=provider)
 
 

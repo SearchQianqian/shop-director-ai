@@ -1,4 +1,4 @@
-import type { Brief, GenerationMethod, RiskLevel, Shot, ShotStatus } from './types'
+import type { AudioPlan, Brief, GenerationMethod, RiskLevel, Shot, ShotStatus } from './types'
 
 const configuredBase = import.meta.env.VITE_API_BASE_URL?.replace(/\/$/, '')
 export const backendEnabled = Boolean(configuredBase || import.meta.env.DEV)
@@ -12,7 +12,7 @@ type ApiShot = {
 
 type ProjectResponse = {
   id: string
-  plan: { strategy_id: string; strategy_name: string; rationale: string; shots: ApiShot[]; estimated_cost: number; planner_provider: string } | null
+  plan: { strategy_id: string; strategy_name: string; rationale: string; audio_plan?: { voiceover: string; voice_style: string; bgm_mood: string; sound_effects: string[] }; shots: ApiShot[]; estimated_cost: number; planner_provider: string } | null
 }
 
 export type JobResponse = {
@@ -33,6 +33,16 @@ export type VideoTaskResponse = {
   resolution: string
   estimated_cost_usd: number
 }
+
+export type AudioTaskResponse = {
+  audio_url: string
+  subtitle_url: string | null
+  duration_ms: number
+  model: string
+  estimated_cost_usd: number
+}
+
+export type MediaMixResponse = { media_url: string; status: 'succeeded' }
 
 const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
   const token = sessionStorage.getItem('shop-director-session')
@@ -75,6 +85,12 @@ export const createAgentRun = async (brief: Brief, assetCount: number) => {
     strategyId: project.plan.strategy_id,
     strategyName: project.plan.strategy_name,
     rationale: project.plan.rationale,
+    audioPlan: {
+      voiceover: project.plan.audio_plan?.voiceover || '',
+      voiceStyle: project.plan.audio_plan?.voice_style || '自然、温暖、可信',
+      bgmMood: project.plan.audio_plan?.bgm_mood || '轻快、克制、不抢旁白',
+      soundEffects: project.plan.audio_plan?.sound_effects || [],
+    } satisfies AudioPlan,
     plannerProvider: project.plan.planner_provider,
     shots: project.plan.shots.map(mapShot),
   }
@@ -90,4 +106,16 @@ export const createVideoTask = (prompt: string, duration: number, ratio: string)
 
 export const getVideoTask = (taskId: string) =>
   request<VideoTaskResponse>(`/api/videos/${taskId}`)
+
+export const createVoiceover = (text: string, voiceId = 'male-qn-qingse') =>
+  request<AudioTaskResponse>('/api/audio', {
+    method: 'POST',
+    body: JSON.stringify({ text, voice_id: voiceId, speed: 1 }),
+  })
+
+export const createMediaMix = (videoUrl: string, voiceUrl: string) =>
+  request<MediaMixResponse>('/api/mixes', {
+    method: 'POST',
+    body: JSON.stringify({ video_url: videoUrl, voice_url: voiceUrl }),
+  })
 

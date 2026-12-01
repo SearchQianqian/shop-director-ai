@@ -55,10 +55,18 @@ class ShotPlan(BaseModel):
     retry_count: int = 0
 
 
+class AudioPlan(BaseModel):
+    voiceover: str = ""
+    voice_style: str = "自然、温暖、可信"
+    bgm_mood: str = "轻快、克制、不抢旁白"
+    sound_effects: list[str] = Field(default_factory=list)
+
+
 class PlanResponse(BaseModel):
     strategy_id: Literal["emotion", "proof", "conversion"]
     strategy_name: str
     rationale: str
+    audio_plan: AudioPlan = Field(default_factory=AudioPlan)
     shots: list[ShotPlan]
     estimated_cost: float = 0
     planner_provider: str = ""
@@ -103,4 +111,30 @@ class VideoTaskResponse(BaseModel):
     model: str = "MiniMax-H3-Lite"
     resolution: str = "480P"
     estimated_cost_usd: float = 0.0
+
+
+class AudioTaskCreate(BaseModel):
+    text: str = Field(min_length=1, max_length=10000)
+    voice_id: str = "male-qn-qingse"
+    speed: float = Field(default=1.0, ge=0.5, le=2.0)
+
+
+class AudioTaskResponse(BaseModel):
+    audio_url: str
+    subtitle_url: str | None = None
+    duration_ms: int = 0
+    model: str = "speech-02-turbo"
+    estimated_cost_usd: float = 0.0
+
+
+class MediaMixCreate(BaseModel):
+    video_url: str
+    voice_url: str
+    music_url: str | None = None
+    music_volume: float = Field(default=0.18, ge=0.0, le=1.0)
+
+
+class MediaMixResponse(BaseModel):
+    media_url: str
+    status: Literal["succeeded"] = "succeeded"
 

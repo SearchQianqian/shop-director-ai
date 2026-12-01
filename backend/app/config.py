@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     minimax_base_url: str = "https://api.minimax.io"
     minimax_video_model: str = "MiniMax-H3-Lite"
     minimax_video_resolution: str = "480P"
+    minimax_speech_model: str = "speech-02-turbo"
+    minimax_voice_id: str = "male-qn-qingse"
     ark_api_key: str = ""
     auth_required: bool = False
     auth_email: str = ""
