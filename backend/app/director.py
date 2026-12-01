@@ -8,11 +8,16 @@ logger = logging.getLogger("shop_director.director")
 logger.setLevel(logging.INFO)
 
 
-RATES = {"文生视频": 0.26, "图生视频": 0.29, "真实素材运镜": 0.08, "确定性合成": 0.02}
+RATES = {"文生视频": 0.18, "图生视频": 0.18, "真实素材运镜": 0.18, "确定性合成": 0.0}
+
+
+def estimate_shot_cost(shot: ShotPlan) -> float:
+    billable_seconds = shot.duration if shot.generation_method == "确定性合成" else max(4, shot.duration)
+    return billable_seconds * RATES[shot.generation_method]
 
 DIRECTOR_SYSTEM_PROMPT = (
     "你是小店短视频导演。只输出JSON。把经营目标转成可信、低成本的5镜头方案；"
-    "总时长15-30秒；价格/优惠/品牌事实只能来自输入；精确文字放overlay；优先真实素材。"
+    "每镜4-15秒且总时长20-30秒；价格/优惠/品牌事实只能来自输入；精确文字放overlay；优先真实素材。"
 )
 
 
@@ -36,7 +41,7 @@ def normalize_plan(plan: PlanResponse, provider: str) -> PlanResponse:
     ]
     if len(normalized_shots) != 5:
         raise RuntimeError("Director model must return exactly five shots")
-    cost = round(sum(shot.duration * RATES[shot.generation_method] for shot in normalized_shots), 2)
+    cost = round(sum(estimate_shot_cost(shot) for shot in normalized_shots), 2)
     return plan.model_copy(update={"shots": normalized_shots, "estimated_cost": cost,
                                    "planner_provider": provider})
 
@@ -88,7 +93,7 @@ def create_mock_plan(brief: BriefInput, asset_count: int, provider: str = "mock"
                  evidence="；".join(item for item in [brief.price, action] if item), source=source(0, "商品主图"),
                  generation_method="确定性合成", risk_level="低", risk_note="文字由合成层叠加，不让视频模型生成"),
     ]
-    cost = round(sum(shot.duration * RATES[shot.generation_method] for shot in shots), 2)
+    cost = round(sum(estimate_shot_cost(shot) for shot in shots), 2)
     return PlanResponse(strategy_id=strategy_id, strategy_name=strategy_name, rationale=rationale,
                         shots=shots, estimated_cost=cost, planner_provider=provider)
 
