@@ -44,6 +44,14 @@ const defaultShotNarration = (shot: Shot, brief: Brief) => {
   return [brief.price ? `现在${brief.price}` : '', brief.cta || `欢迎到${brand}亲自体验`].filter(Boolean).join('，') + '。'
 }
 
+const voiceBudgetForShot = (shot: Pick<Shot, 'duration'>) => Math.max(1, shot.duration - 1)
+const fitNarrationToBudget = (text: string, shot: Pick<Shot, 'duration'>) => {
+  const clean = text.trim()
+  const maxChars = Math.max(5, Math.floor(voiceBudgetForShot(shot) * 4.2))
+  if (clean.length <= maxChars) return clean
+  return `${clean.slice(0, maxChars).replace(/[，、；：,.!?。！？]+$/u, '')}。`
+}
+
 const buildShots = (brief: Brief, concept: Concept, assetCount: number): Shot[] => {
   const source = (index: number, fallback: string) => assetCount > index ? `已上传素材 ${String(index + 1).padStart(2, '0')}` : `待上传：${fallback}`
   return [
@@ -375,14 +383,17 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
     if (!voicedShots.length || audioBusy) return
     setAudioBusy(true)
     try {
-      const results = await Promise.all(voicedShots.map(async (shot) => [shot.id, await createVoiceover(shotVoiceovers[shot.id].trim())] as const))
+      const fittedVoiceovers = Object.fromEntries(voicedShots.map((shot) => [shot.id, fitNarrationToBudget(shotVoiceovers[shot.id], shot)]))
+      const results = await Promise.all(voicedShots.map(async (shot) => [shot.id, await createVoiceover(fittedVoiceovers[shot.id])] as const))
       const tasks = Object.fromEntries(results)
-      const narration = voicedShots.map((shot) => shotVoiceovers[shot.id].trim()).join(' ')
+      const narration = voicedShots.map((shot) => fittedVoiceovers[shot.id]).join(' ')
+      setShotVoiceovers((current) => ({ ...current, ...fittedVoiceovers }))
       setShotAudioTasks(tasks)
       setAudioTask(results[0]?.[1] || null)
       setAudioPlan((current) => ({ ...current, voiceover: narration }))
       setMixedVideoUrl('')
-      notify(`${results.length} 段分镜旁白已分别生成`)
+      const shortened = voicedShots.filter((shot) => fittedVoiceovers[shot.id] !== shotVoiceovers[shot.id].trim()).length
+      notify(`${results.length} 段旁白已生成${shortened ? `，其中 ${shortened} 段已按镜头时长精简` : ''}`)
     } catch (reason) {
       notify(reason instanceof Error ? reason.message : '旁白生成失败')
     } finally {
@@ -863,9 +874,12 @@ function SoundDirector({ brief, shots, audioPlan, setAudioPlan, shotVoiceovers, 
   }
   const toggleShotVoice = (shotId: string) => {
     const player = voicePlayers.current[shotId]
+    const shot = shots.find((item) => item.id === shotId)
+    const task = shotAudioTasks[shotId]
     if (!player) return
     if (playingVoiceId === shotId && !player.paused) { player.pause(); setPlayingVoiceId(''); return }
     stopAllVoices()
+    if (shot && task) player.playbackRate = Math.max(1, task.duration_ms / 1000 / voiceBudgetForShot(shot))
     player.play().then(() => setPlayingVoiceId(shotId)).catch(() => setPlayingVoiceId(''))
   }
   const toggleTimelineVoice = () => {
@@ -879,6 +893,7 @@ function SoundDirector({ brief, shots, audioPlan, setAudioPlan, shotVoiceovers, 
       if (player && shotAudioTasks[shot.id]) {
         timelineTimers.current.push(window.setTimeout(() => {
           player.currentTime = 0
+          player.playbackRate = Math.max(1, shotAudioTasks[shot.id].duration_ms / 1000 / voiceBudgetForShot(shot))
           player.play().catch(() => undefined)
         }, cursor * 1000))
         timelineTimers.current.push(window.setTimeout(() => { player.pause(); player.currentTime = 0 }, (cursor + shot.duration) * 1000))
@@ -898,10 +913,11 @@ function SoundDirector({ brief, shots, audioPlan, setAudioPlan, shotVoiceovers, 
       {shots.map((shot, index) => {
         const start = shots.slice(0, index).reduce((sum, item) => sum + item.duration, 0)
         const task = shotAudioTasks[shot.id]
+        const voiceBudget = voiceBudgetForShot(shot)
         return <article className="shot-audio-row" key={shot.id}>
           <span className="shot-audio-time">{String(shot.order).padStart(2, '0')}<small>{start}–{start + shot.duration}s</small></span>
           <label><span>{shot.title} · 旁白</span><input value={shotVoiceovers[shot.id] || ''} placeholder="本镜头不需要旁白" onChange={(event) => setShotVoiceovers((current) => ({ ...current, [shot.id]: event.target.value }))} /></label>
-          <div className="shot-voice-action"><span>{task ? `${(task.duration_ms / 1000).toFixed(1)} 秒` : '生成后可试听'}</span><button type="button" disabled={!task} onClick={() => toggleShotVoice(shot.id)}>{playingVoiceId === shot.id ? <Pause size={13} fill="currentColor" /> : <Play size={13} fill="currentColor" />}{playingVoiceId === shot.id ? '暂停' : '试听本镜'}</button>{task && <audio ref={(element) => { voicePlayers.current[shot.id] = element }} src={task.audio_url} preload="metadata" onEnded={() => setPlayingVoiceId('')} />}</div>
+          <div className="shot-voice-action"><span>{task ? `原声 ${(task.duration_ms / 1000).toFixed(1)}s · 成片 ≤${voiceBudget.toFixed(1)}s` : `时长预算 ≤${voiceBudget.toFixed(1)}s`}</span><button type="button" disabled={!task} onClick={() => toggleShotVoice(shot.id)}>{playingVoiceId === shot.id ? <Pause size={13} fill="currentColor" /> : <Play size={13} fill="currentColor" />}{playingVoiceId === shot.id ? '暂停' : '试听本镜'}</button>{task && <audio ref={(element) => { voicePlayers.current[shot.id] = element }} src={task.audio_url} preload="metadata" onEnded={() => setPlayingVoiceId('')} />}</div>
         </article>
       })}
     </div>

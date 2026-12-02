@@ -113,6 +113,17 @@ def _download(url: str, destination: Path) -> None:
         raise MediaMixError(f"Unable to download media: {exc}") from exc
 
 
+def _media_duration(path: Path) -> float:
+    try:
+        result = subprocess.run(
+            ["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", str(path)],
+            check=True, capture_output=True, text=True, timeout=20,
+        )
+        return max(0.0, float(result.stdout.strip()))
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired, ValueError):
+        return 0.0
+
+
 def mix_media(payload: MediaMixCreate) -> str:
     job_id = uuid.uuid4().hex
     video_path = MEDIA_DIR / f"{job_id}-video.mp4"
@@ -151,10 +162,13 @@ def mix_media(payload: MediaMixCreate) -> str:
         for input_index, segment in enumerate(voiced_segments, start=1):
             label = f"voice_{segment.order}"
             delay_ms = round(segment.start_seconds * 1000)
+            voice_budget = max(1.0, segment.duration_seconds - 1.0)
+            source_duration = _media_duration(voice_paths[input_index - 1])
+            tempo = max(1.0, source_duration / voice_budget) if source_duration else 1.0
             audio_filters.append(
-                f"[{input_index}:a]atrim=start=0:end={segment.duration_seconds:.3f},"
-                f"asetpts=PTS-STARTPTS,apad=pad_dur={segment.duration_seconds:.3f},"
-                f"atrim=duration={segment.duration_seconds:.3f},adelay={delay_ms}:all=1[{label}]"
+                f"[{input_index}:a]atrim=start=0,asetpts=PTS-STARTPTS,atempo={tempo:.6f},"
+                f"apad=pad_dur={voice_budget:.3f},atrim=duration={voice_budget:.3f},"
+                f"adelay={delay_ms}:all=1[{label}]"
             )
             voice_labels.append(f"[{label}]")
         audio_filters.append(

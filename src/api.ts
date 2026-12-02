@@ -108,10 +108,10 @@ export const createVideoTask = (prompt: string, duration: number, ratio: string)
 export const getVideoTask = (taskId: string) =>
   request<VideoTaskResponse>(`/api/videos/${taskId}`)
 
-export const createVoiceover = (text: string, voiceId = 'male-qn-qingse') =>
+export const createVoiceover = (text: string, voiceId = 'male-qn-qingse', speed = 1.05) =>
   request<AudioTaskResponse>('/api/audio', {
     method: 'POST',
-    body: JSON.stringify({ text, voice_id: voiceId, speed: 1 }),
+    body: JSON.stringify({ text, voice_id: voiceId, speed }),
   })
 
 export const getSoundTemplates = (mood: string) =>
