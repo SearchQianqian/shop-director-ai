@@ -8,10 +8,11 @@ import {
   ShieldAlert, ShieldCheck, SlidersHorizontal, Target,
 } from 'lucide-react'
 import { buildConcepts, demoBrief, initialBrief } from './data'
-import { backendEnabled, createAgentRun, createMediaMix, createVideoTask, createVoiceover, getVideoTask } from './api'
-import type { AudioTaskResponse, VideoTaskResponse } from './api'
+import { backendEnabled, createAgentRun, createMediaMix, createVideoTask, createVoiceover, getSoundTemplates, getVideoTask } from './api'
+import type { AudioTaskResponse, SoundTemplate, VideoTaskResponse } from './api'
 import type { AudioPlan, Brief, Concept, GenerationMethod, Shot, Stage } from './types'
 import type { VideoSettings } from './types'
+import './sound.css'
 
 const stages: { id: Stage; label: string; helper: string }[] = [
   { id: 'brief', label: '说清想法', helper: '商品与目标' },
@@ -136,6 +137,8 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
   const [audioBusy, setAudioBusy] = useState(false)
   const [mixing, setMixing] = useState(false)
   const [mixedVideoUrl, setMixedVideoUrl] = useState('')
+  const [soundTemplates, setSoundTemplates] = useState<SoundTemplate[]>([])
+  const [selectedSoundId, setSelectedSoundId] = useState('')
   const [videoSettings, setVideoSettings] = useState<VideoSettings>({
     aspectRatio: '9:16', resolution: '480P', frameRate: 30,
     targetDuration: '自动', quality: '高清', codec: 'H.264',
@@ -151,6 +154,17 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
   const selectedConcept = conceptOptions.find((concept) => concept.id === selectedConceptId) || conceptOptions[0]
 
   useEffect(() => () => timers.current.forEach(window.clearTimeout), [])
+
+  useEffect(() => {
+    if (!backendConnected || stage !== 'generate') return
+    let active = true
+    getSoundTemplates(audioPlan.bgmMood).then((templates) => {
+      if (!active) return
+      setSoundTemplates(templates)
+      setSelectedSoundId((current) => templates.some((item) => item.id === current) ? current : templates[0]?.id || '')
+    }).catch(() => undefined)
+    return () => { active = false }
+  }, [audioPlan.bgmMood, backendConnected, stage])
 
   const notify = (message: string) => {
     setToast(message)
@@ -334,9 +348,10 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
     if (!videoTask?.video_url || !audioTask?.audio_url || mixing) return
     setMixing(true)
     try {
-      const result = await createMediaMix(videoTask.video_url, audioTask.audio_url)
+      const music = soundTemplates.find((item) => item.id === selectedSoundId)
+      const result = await createMediaMix(videoTask.video_url, audioTask.audio_url, music?.preview_url || '', totalDuration || 19)
       setMixedVideoUrl(result.media_url)
-      notify('旁白已合成到视频')
+      notify(music ? `已加入“${music.name}”并完成自动混音` : '旁白已合成到视频')
     } catch (reason) {
       notify(reason instanceof Error ? reason.message : '音视频合成失败')
     } finally {
@@ -400,7 +415,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
         {stage === 'brief' && <BriefStep brief={brief} setBrief={setBrief} assets={assets} setAssets={setAssets} handleAssets={handleAssets} videoSettings={videoSettings} onLaunch={runAgent} briefReady={briefReady} launching={agentLaunching} />}
         {stage === 'concept' && <ConceptStep brief={brief} concepts={conceptOptions} selected={selectedConcept} onSelect={(concept) => { setSelectedConceptId(concept.id); setShots([]) }} onRefresh={() => { setSelectedConceptId('emotion'); setShots([]); notify('已根据当前商品信息更新三套方向') }} />}
         {stage === 'storyboard' && <StoryboardStep shots={shots} updateShot={updateShot} removeShot={removeShot} addShot={addShot} totalDuration={totalDuration} plannerProvider={plannerProvider} />}
-        {stage === 'generate' && <GenerateStep brief={brief} shots={shots} updateShot={updateShot} removeShot={removeShot} addShot={addShot} retryShot={retryShot} completion={completion} concept={selectedConcept} onEditConcept={() => goTo('concept')} onEditStoryboard={() => goTo('storyboard')} backendConnected={backendConnected} plannerProvider={plannerProvider} plannerRationale={plannerRationale} videoTask={videoTask} videoError={videoError} audioPlan={audioPlan} setAudioPlan={setAudioPlan} audioTask={audioTask} audioBusy={audioBusy} generateVoiceover={generateVoiceover} mixing={mixing} mixVoiceover={mixVoiceover} mixedVideoUrl={mixedVideoUrl} />}
+        {stage === 'generate' && <GenerateStep brief={brief} shots={shots} updateShot={updateShot} removeShot={removeShot} addShot={addShot} retryShot={retryShot} completion={completion} concept={selectedConcept} onEditConcept={() => goTo('concept')} onEditStoryboard={() => goTo('storyboard')} backendConnected={backendConnected} plannerProvider={plannerProvider} plannerRationale={plannerRationale} videoTask={videoTask} videoError={videoError} audioPlan={audioPlan} setAudioPlan={setAudioPlan} audioTask={audioTask} audioBusy={audioBusy} generateVoiceover={generateVoiceover} mixing={mixing} mixVoiceover={mixVoiceover} mixedVideoUrl={mixedVideoUrl} soundTemplates={soundTemplates} selectedSoundId={selectedSoundId} setSelectedSoundId={setSelectedSoundId} />}
         {stage === 'export' && <ExportStep brief={brief} shots={shots} totalDuration={totalDuration} notify={notify} videoSettings={videoSettings} videoUrl={mixedVideoUrl || videoTask?.video_url || ''} />}
       </main>
 
@@ -589,13 +604,14 @@ function StoryboardStep({ shots, updateShot, removeShot, addShot, totalDuration,
   </section>
 }
 
-function GenerateStep({ brief, shots, updateShot, removeShot, addShot, retryShot, completion, concept, onEditConcept, onEditStoryboard, backendConnected, plannerProvider, plannerRationale, videoTask, videoError, audioPlan, setAudioPlan, audioTask, audioBusy, generateVoiceover, mixing, mixVoiceover, mixedVideoUrl }: {
+function GenerateStep({ brief, shots, updateShot, removeShot, addShot, retryShot, completion, concept, onEditConcept, onEditStoryboard, backendConnected, plannerProvider, plannerRationale, videoTask, videoError, audioPlan, setAudioPlan, audioTask, audioBusy, generateVoiceover, mixing, mixVoiceover, mixedVideoUrl, soundTemplates, selectedSoundId, setSelectedSoundId }: {
   brief: Brief; shots: Shot[]; updateShot: (id: string, patch: Partial<Shot>) => void; removeShot: (id: string) => void; addShot: () => void;
   retryShot: (id: string) => void; completion: number; concept: Concept;
   onEditConcept: () => void; onEditStoryboard: () => void; backendConnected: boolean; plannerProvider: string;
   plannerRationale: string; videoTask: VideoTaskResponse | null; videoError: string;
   audioPlan: AudioPlan; setAudioPlan: (value: AudioPlan) => void; audioTask: AudioTaskResponse | null; audioBusy: boolean;
-  generateVoiceover: () => void; mixing: boolean; mixVoiceover: () => void; mixedVideoUrl: string
+  generateVoiceover: () => void; mixing: boolean; mixVoiceover: () => void; mixedVideoUrl: string;
+  soundTemplates: SoundTemplate[]; selectedSoundId: string; setSelectedSoundId: (value: string) => void
 }) {
   const pending = ['submitted', 'queued', 'processing'].includes(videoTask?.status || '')
   return <section>
@@ -655,12 +671,21 @@ function GenerateStep({ brief, shots, updateShot, removeShot, addShot, retryShot
         <label><span>音乐氛围</span><input value={audioPlan.bgmMood} onChange={(event) => setAudioPlan({ ...audioPlan, bgmMood: event.target.value })} /></label>
         <label className="sound-effects-field"><span>环境音建议</span><input value={audioPlan.soundEffects.join('、')} onChange={(event) => setAudioPlan({ ...audioPlan, soundEffects: event.target.value.split(/[、,，]/).map((item) => item.trim()).filter(Boolean) })} /></label>
       </div>
+      {soundTemplates.length > 0 && <div className="music-templates">
+        <div className="music-templates-title"><span>原创背景音乐</span><small>已按“{audioPlan.bgmMood}”自动匹配，可试听切换</small></div>
+        <div className="music-template-list">{soundTemplates.map((template, index) => <button type="button" className={selectedSoundId === template.id ? 'selected' : ''} key={template.id} onClick={() => { setSelectedSoundId(template.id); const player = document.getElementById(`music-${template.id}`) as HTMLAudioElement | null; player?.play().catch(() => undefined) }}>
+          <span className="music-wave" aria-hidden="true">{[3, 7, 5, 9, 4, 8].map((height, bar) => <i key={bar} style={{ height: `${height + index}px` }} />)}</span>
+          <span><strong>{template.name}</strong><small>{template.description}</small></span>
+          <em>{selectedSoundId === template.id ? '已选' : '试听'}</em>
+          <audio id={`music-${template.id}`} src={template.preview_url} preload="none" />
+        </button>)}</div>
+      </div>}
       <div className="sound-plan-actions">
         <div><strong>MiniMax Speech 02 Turbo</strong><span>预计约 ¥{(audioPlan.voiceover.length * .00006 * 7.2).toFixed(3)} · 点击后才计费</span></div>
         <button onClick={generateVoiceover} disabled={!audioPlan.voiceover.trim() || audioBusy}>{audioBusy ? <><LoaderCircle className="spin" size={14} />生成旁白中</> : <><Sparkles size={14} />确认并生成旁白</>}</button>
       </div>
       {audioTask?.audio_url && <div className="audio-result"><div><span>旁白试听</span><small>{audioTask.model} · {(audioTask.duration_ms / 1000).toFixed(1)} 秒</small></div><audio src={audioTask.audio_url} controls /><button onClick={mixVoiceover} disabled={!videoTask?.video_url || mixing || Boolean(mixedVideoUrl)}>{mixedVideoUrl ? <><Check size={14} />已合成声音</> : mixing ? <><LoaderCircle className="spin" size={14} />FFmpeg 合成中</> : <><Layers3 size={14} />合成到视频</>}</button></div>}
-      <p className="sound-roadmap">当前版本先完成可控旁白；背景音乐与环境音已经进入声音方案，下一步接入版权安全素材库后参与混音。</p>
+      <p className="sound-roadmap">背景音乐由项目内置算法原创生成；合成时会自动循环、淡入淡出，并在旁白出现时降低音量。</p>
     </section>
     <div className="job-list">
       {shots.map((shot) => <article key={shot.id} className="job-row">

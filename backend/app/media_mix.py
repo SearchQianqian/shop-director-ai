@@ -48,10 +48,13 @@ def mix_media(payload: MediaMixCreate) -> str:
 
     if payload.music_url:
         _download(payload.music_url, music_path)
+        fade_out_at = max(0.0, payload.duration_seconds - 1.2)
         filter_graph = (
-            f"[1:a]volume=1.0,apad=pad_dur=60[voice];"
-            f"[2:a]volume={payload.music_volume},apad=pad_dur=60[music];"
-            "[voice][music]amix=inputs=2:duration=longest:dropout_transition=2[a]"
+            f"[1:a]volume=1.0,apad=pad_dur=120[voice];"
+            f"[2:a]aloop=loop=-1:size=529200,volume={payload.music_volume},"
+            f"afade=t=in:st=0:d=0.8,afade=t=out:st={fade_out_at:.2f}:d=1.2[music];"
+            "[music][voice]sidechaincompress=threshold=0.035:ratio=8:attack=25:release=420[ducked];"
+            "[voice][ducked]amix=inputs=2:duration=longest:dropout_transition=2[a]"
         )
         command = ["ffmpeg", "-y", "-i", str(video_path), "-i", str(voice_path), "-i", str(music_path),
                    "-filter_complex", filter_graph, "-map", "0:v:0", "-map", "[a]", "-c:v", "copy",

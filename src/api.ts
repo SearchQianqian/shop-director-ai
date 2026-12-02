@@ -43,6 +43,7 @@ export type AudioTaskResponse = {
 }
 
 export type MediaMixResponse = { media_url: string; status: 'succeeded' }
+export type SoundTemplate = { id: string; name: string; description: string; preview_url: string }
 
 const request = async <T>(path: string, init?: RequestInit): Promise<T> => {
   const token = sessionStorage.getItem('shop-director-session')
@@ -113,9 +114,12 @@ export const createVoiceover = (text: string, voiceId = 'male-qn-qingse') =>
     body: JSON.stringify({ text, voice_id: voiceId, speed: 1 }),
   })
 
-export const createMediaMix = (videoUrl: string, voiceUrl: string) =>
+export const getSoundTemplates = (mood: string) =>
+  request<SoundTemplate[]>(`/api/sound-templates?mood=${encodeURIComponent(mood)}`)
+
+export const createMediaMix = (videoUrl: string, voiceUrl: string, musicUrl: string, durationSeconds: number) =>
   request<MediaMixResponse>('/api/mixes', {
     method: 'POST',
-    body: JSON.stringify({ video_url: videoUrl, voice_url: voiceUrl }),
+    body: JSON.stringify({ video_url: videoUrl, voice_url: voiceUrl, music_url: musicUrl, music_volume: 0.2, duration_seconds: durationSeconds }),
   })
 

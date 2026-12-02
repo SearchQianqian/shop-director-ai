@@ -7,10 +7,11 @@ from .auth import issue_token, require_auth, validate_credentials
 from .director import create_plan
 from .schemas import (AudioTaskCreate, AudioTaskResponse, AuthLogin, AuthToken, AssetCreate,
                       JobResponse, MediaMixCreate, MediaMixResponse, PlanResponse, ProjectCreate,
-                      ProjectResponse, VideoTaskCreate, VideoTaskResponse)
+                      ProjectResponse, SoundTemplateResponse, VideoTaskCreate, VideoTaskResponse)
 from .minimax_audio import MiniMaxAudioClient, MiniMaxAudioError
 from .minimax_video import MiniMaxVideoClient, MiniMaxVideoError
 from .media_mix import MEDIA_DIR, MediaMixError, mix_media
+from .sound_templates import MUSIC_TEMPLATES, ensure_sound_assets, select_music
 from .store import store
 
 
@@ -19,6 +20,7 @@ app = FastAPI(title="Shop Director API", version="0.1.0")
 app.add_middleware(CORSMiddleware, allow_origins=settings.origins, allow_credentials=True,
                    allow_methods=["*"], allow_headers=["*"])
 app.mount("/media", StaticFiles(directory=MEDIA_DIR), name="media")
+ensure_sound_assets()
 
 
 @app.get("/health")
@@ -146,4 +148,13 @@ def create_media_mix(payload: MediaMixCreate, request: Request,
         raise HTTPException(status_code=502, detail=str(exc)) from exc
     base_url = str(request.base_url).rstrip("/")
     return MediaMixResponse(media_url=f"{base_url}/media/{filename}")
+
+
+@app.get("/api/sound-templates", response_model=list[SoundTemplateResponse])
+def get_sound_templates(request: Request, mood: str = "") -> list[SoundTemplateResponse]:
+    base_url = str(request.base_url).rstrip("/")
+    selected = select_music(mood).id if mood else None
+    ordered = sorted(MUSIC_TEMPLATES, key=lambda item: item.id != selected)
+    return [SoundTemplateResponse(id=item.id, name=item.name, description=item.description,
+                                  preview_url=f"{base_url}/media/{item.filename}") for item in ordered]
 

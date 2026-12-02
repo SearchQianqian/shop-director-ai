@@ -132,9 +132,17 @@ class MediaMixCreate(BaseModel):
     voice_url: str
     music_url: str | None = None
     music_volume: float = Field(default=0.18, ge=0.0, le=1.0)
+    duration_seconds: float = Field(default=19.0, ge=2.0, le=120.0)
 
 
 class MediaMixResponse(BaseModel):
     media_url: str
     status: Literal["succeeded"] = "succeeded"
+
+
+class SoundTemplateResponse(BaseModel):
+    id: str
+    name: str
+    description: str
+    preview_url: str
 
