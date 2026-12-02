@@ -47,7 +47,7 @@ const buildShots = (brief: Brief, concept: Concept, assetCount: number): Shot[] 
 
 const fitShotsToDuration = (shots: Shot[], limit = 15): Shot[] => {
   const total = shots.reduce((sum, shot) => sum + shot.duration, 0)
-  if (!shots.length || total <= limit) return shots
+  if (!shots.length || total === limit) return shots
   const durations = shots.map(() => 2)
   let remaining = Math.max(0, limit - durations.reduce((sum, item) => sum + item, 0))
   const priority = shots.map((shot, index) => ({ index, weight: shot.duration / total }))
@@ -159,9 +159,10 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
   const [selectedSoundId, setSelectedSoundId] = useState('')
   const [videoSettings, setVideoSettings] = useState<VideoSettings>({
     aspectRatio: '9:16', resolution: '480P', frameRate: 30,
-    targetDuration: '自动', quality: '高清', codec: 'H.264',
+    targetDuration: '20 秒', quality: '高清', codec: 'H.264',
   })
   const timers = useRef<number[]>([])
+  const targetDurationSeconds = videoSettings.targetDuration === '15 秒' ? 15 : videoSettings.targetDuration === '30 秒' ? 30 : 20
 
   const totalDuration = useMemo(() => shots.reduce((sum, shot) => sum + shot.duration, 0), [shots])
   const estimatedCost = useMemo(() => Number(estimateProductionCost(totalDuration).toFixed(2)), [totalDuration])
@@ -195,7 +196,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
       notify('先描述创作目标或上传商品素材')
       return
     }
-    if (['storyboard', 'generate', 'export'].includes(target) && shots.length === 0) setShots(fitShotsToDuration(buildShots(brief, selectedConcept, assets.length)))
+    if (['storyboard', 'generate', 'export'].includes(target) && shots.length === 0) setShots(fitShotsToDuration(buildShots(brief, selectedConcept, assets.length), targetDurationSeconds))
     setStage(target)
     setMobileNav(false)
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -207,7 +208,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
       notify('请先描述创作目标或上传商品素材')
       return
     }
-    if (stage === 'concept' && shots.length === 0) setShots(fitShotsToDuration(buildShots(brief, selectedConcept, assets.length)))
+    if (stage === 'concept' && shots.length === 0) setShots(fitShotsToDuration(buildShots(brief, selectedConcept, assets.length), targetDurationSeconds))
     if (index < stages.length - 1) goTo(stages[index + 1].id)
   }
 
@@ -268,7 +269,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
         setPlannerRationale(run.rationale)
         setAudioPlan(run.audioPlan)
         setStage('generate')
-        setShots(fitShotsToDuration(run.shots).map((shot) => ({ ...shot, status: 'ready', progress: 0 })))
+        setShots(fitShotsToDuration(run.shots, targetDurationSeconds).map((shot) => ({ ...shot, status: 'ready', progress: 0 })))
         setVideoTask(null)
         setVideoError('')
         setAudioTask(null)
@@ -283,7 +284,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
     }
     const inferredId = brief.price || brief.cta ? 'conversion' : brief.sellingPoint ? 'proof' : 'emotion'
     const inferredConcept = conceptOptions.find((concept) => concept.id === inferredId) || conceptOptions[0]
-    const draft = fitShotsToDuration(buildShots(brief, inferredConcept, assets.length))
+    const draft = fitShotsToDuration(buildShots(brief, inferredConcept, assets.length), targetDurationSeconds)
     setSelectedConceptId(inferredConcept.id)
     setBackendConnected(false)
     setPlannerProvider('local-rules')
@@ -369,8 +370,9 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
     setMixing(true)
     try {
       const music = soundTemplates.find((item) => item.id === selectedSoundId)
-      const actualVideoDuration = Math.min(15, Math.max(4, totalDuration || 4))
-      const result = await createMediaMix(videoTask.video_url, audioTask.audio_url, music?.preview_url || '', actualVideoDuration, {
+      const sourceVideoDuration = Math.min(15, Math.max(4, totalDuration || 4))
+      const finalDuration = Math.max(sourceVideoDuration, targetDurationSeconds)
+      const result = await createMediaMix(videoTask.video_url, audioTask.audio_url, music?.preview_url || '', finalDuration, sourceVideoDuration, {
         voiceoverText: audioPlan.voiceover,
         brand: brief.brand,
         product: brief.product,
@@ -483,7 +485,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
           <label><span>帧率</span><select value={videoSettings.frameRate} onChange={(e) => setVideoSettings({ ...videoSettings, frameRate: Number(e.target.value) as VideoSettings['frameRate'] })}><option value="24">24 FPS</option><option value="25">25 FPS</option><option value="30">30 FPS</option><option value="60">60 FPS</option></select></label>
           <label><span>质量</span><select value={videoSettings.quality} onChange={(e) => setVideoSettings({ ...videoSettings, quality: e.target.value as VideoSettings['quality'] })}><option>标准</option><option>高清</option></select></label>
           <label><span>编码</span><select value={videoSettings.codec} onChange={(e) => setVideoSettings({ ...videoSettings, codec: e.target.value as VideoSettings['codec'] })}><option>H.264</option><option>H.265</option></select></label>
-          <p className="settings-note">MVP 统一使用 H3 Lite 原生 480P；字幕、价格与 Logo 由 FFmpeg 精确合成。</p>
+          <p className="settings-note">默认 20 秒由 15 秒 H3 Lite 画面与 5 秒转化收尾合成；字幕、价格与 Logo 由 FFmpeg 精确叠加。</p>
         </div>}
         <div className="inspector-block">
           <span className="inspector-label">本次制作</span>
@@ -546,14 +548,14 @@ function BriefStep({ brief, setBrief, assets, setAssets, handleAssets, videoSett
         {assets.length < 5 && <label className="composer-upload"><ImagePlus size={18} /><span>{assets.length ? '继续添加' : '上传商品图'}</span><input type="file" accept="image/*" multiple onChange={(e) => handleAssets(e.target.files)} /></label>}
         {!assets.length && <small>建议上传 1–3 张真实商品或门店图片</small>}
       </div>
-      <textarea rows={5} value={brief.goal} onChange={(e) => field('goal', e.target.value)} placeholder="描述你想要的视频，例如：为秋季新品桂花拿铁做一支 15 秒竖屏视频，吸引附近上班族本周到店尝鲜……" />
+      <textarea rows={5} value={brief.goal} onChange={(e) => field('goal', e.target.value)} placeholder="描述你想要的视频，例如：为秋季新品桂花拿铁做一支 20 秒竖屏视频，吸引附近上班族本周到店尝鲜……" />
       <div className="composer-footer">
         <div className="quick-settings"><span>{videoSettings.aspectRatio}</span><span>{videoSettings.targetDuration === '自动' ? '自动时长' : videoSettings.targetDuration}</span><span>智能匹配模型</span></div>
         <button className="agent-create-button" onClick={onLaunch} disabled={!briefReady || launching}>{launching ? <><LoaderCircle className="spin" size={16} />正在创建任务</> : <><Sparkles size={16} />开始制作</>}</button>
       </div>
     </div>
 
-    <div className="prompt-suggestions"><span>试试</span><button onClick={() => setBrief(demoBrief)}>咖啡新品到店推广</button><button onClick={() => field('goal', '根据我上传的商品图，制作一支突出质感与核心卖点的15秒竖屏带货视频。')}>商品卖点展示</button><button onClick={() => field('goal', '制作一支节奏明快的门店活动视频，准确展示优惠信息并引导顾客到店。')}>门店活动引流</button></div>
+    <div className="prompt-suggestions"><span>试试</span><button onClick={() => setBrief(demoBrief)}>咖啡新品到店推广</button><button onClick={() => field('goal', '根据我上传的商品图，制作一支突出质感与核心卖点的20秒竖屏带货视频。')}>商品卖点展示</button><button onClick={() => field('goal', '制作一支节奏明快的门店活动视频，准确展示优惠信息并引导顾客到店。')}>门店活动引流</button></div>
 
     <div className="agent-capabilities"><span><Check size={13} />理解商品</span><span><Check size={13} />选择创意</span><span><Check size={13} />规划分镜</span><span><Check size={13} />生成并合成</span></div>
 
@@ -648,7 +650,7 @@ function StoryboardStep({ shots, updateShot, removeShot, addShot, totalDuration,
             <label><span><Route size={12} />生成路线</span><select value={shot.generationMethod} onChange={(e) => updateShot(shot.id, { generationMethod: e.target.value as GenerationMethod })}><option>文生视频</option><option>图生视频</option><option>真实素材运镜</option><option>确定性合成</option></select></label>
             <div className={`risk-cell risk-${shot.riskLevel}`}><span>风险 {shot.riskLevel}</span><p>{shot.riskNote}</p></div>
           </div>
-          <div className="shot-actions"><span>{shot.generationMethod} · 合并为一次 {Math.min(15, totalDuration)} 秒生成</span><button onClick={() => removeShot(shot.id)}><Trash2 size={14} />删除</button></div>
+          <div className="shot-actions"><span>{shot.generationMethod} · {Math.min(15, totalDuration)} 秒模型画面 + {Math.max(0, totalDuration - 15)} 秒收尾</span><button onClick={() => removeShot(shot.id)}><Trash2 size={14} />删除</button></div>
         </div>
       </article>)}
       <button className="add-shot" onClick={addShot}><Plus size={20} />增加一个镜头</button>
@@ -673,7 +675,7 @@ function GenerateStep({ brief, shots, updateShot, removeShot, addShot, retryShot
       <div className="agent-plan-grid">
         <div><small>传播策略</small><strong>{concept.strategy}</strong><button onClick={onEditConcept}>调整</button></div>
         <div><small>分镜方案</small><strong>{shots.length} 镜 · {shots.reduce((sum, shot) => sum + shot.duration, 0)} 秒</strong><button onClick={onEditStoryboard}>展开</button></div>
-        <div><small>工具编排</small><strong>文本规划 → 视频生成 → FFmpeg</strong><span>自动路由</span></div>
+        <div><small>工具编排</small><strong>{Math.min(15, shots.reduce((sum, shot) => sum + shot.duration, 0))} 秒生成 → {Math.max(0, shots.reduce((sum, shot) => sum + shot.duration, 0) - 15)} 秒转化收尾</strong><span>自动路由</span></div>
       </div>
       <div className="director-rationale">
         <div className="rationale-title"><ScanSearch size={15} /><span><small>Qwen 决策依据</small><strong>{plannerRationale || '正在整理导演判断'}</strong></span></div>

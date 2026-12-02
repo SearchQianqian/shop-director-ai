@@ -133,6 +133,7 @@ class MediaMixCreate(BaseModel):
     music_url: str | None = None
     music_volume: float = Field(default=0.18, ge=0.0, le=1.0)
     duration_seconds: float = Field(default=19.0, ge=2.0, le=120.0)
+    source_duration_seconds: float = Field(default=15.0, ge=2.0, le=120.0)
     voiceover_text: str = Field(default="", max_length=10000)
     brand: str = Field(default="", max_length=80)
     product: str = Field(default="", max_length=120)

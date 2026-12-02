@@ -107,7 +107,10 @@ def mix_media(payload: MediaMixCreate) -> str:
     has_brand = _write_label(payload.brand or payload.product, brand_path)
     has_price = _write_label(payload.price, price_path)
     has_cta = _write_label(payload.cta, cta_path)
+    extension_seconds = max(0.0, payload.duration_seconds - payload.source_duration_seconds)
     visual_filters: list[str] = []
+    if extension_seconds:
+        visual_filters.append(f"tpad=stop_mode=clone:stop_duration={extension_seconds:.2f}")
     if has_subtitles:
         visual_filters.append(
             f"subtitles={subtitle_path}:fontsdir=/usr/share/fonts/opentype/noto:"
