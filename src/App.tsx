@@ -506,11 +506,6 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
             )
           })}
         </nav>
-        <div className="advanced-nav">
-          <span>需要时再调整</span>
-          <button className={stage === 'concept' ? 'active' : ''} onClick={() => goTo('concept')}><Sparkles size={14} />创意策略</button>
-          <button className={stage === 'storyboard' ? 'active' : ''} onClick={() => goTo('storyboard')}><Film size={14} />分镜设计</button>
-        </div>
         <div className="sidebar-note">
           <span>默认自动完成</span>
           <p>Agent 会选择策略、规划镜头并分配生成工具。只有价格、事实和预算需要你最终确认。</p>
