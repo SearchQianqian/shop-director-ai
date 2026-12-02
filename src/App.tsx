@@ -27,6 +27,24 @@ const stageIndex = (stage: Stage) => stages.findIndex((item) => item.id === stag
 const AUTH_TOKEN_KEY = 'shop-director-session'
 const authApiUrl = import.meta.env.VITE_AUTH_API_URL?.replace(/\/$/, '')
 
+function BrandMark({ className = '' }: { className?: string }) {
+  return <svg className={`director-mark ${className}`} viewBox="0 0 40 40" role="img" aria-label="小店导演">
+    <defs>
+      <linearGradient id="director-mark-gradient" x1="7" y1="5" x2="34" y2="36" gradientUnits="userSpaceOnUse">
+        <stop stopColor="#C29BFF" />
+        <stop offset="0.48" stopColor="#8B5CF6" />
+        <stop offset="1" stopColor="#5A3BCB" />
+      </linearGradient>
+    </defs>
+    <rect x="2" y="2" width="36" height="36" rx="12" fill="url(#director-mark-gradient)" />
+    <path d="M9.5 16.2 12.8 10h14.4l3.3 6.2" fill="none" stroke="white" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M11.2 17.5v10.3c0 1.2 1 2.2 2.2 2.2h13.2c1.2 0 2.2-1 2.2-2.2V17.5" fill="none" stroke="white" strokeWidth="2.2" strokeLinecap="round" />
+    <path d="m18 19.2 6.1 3.8-6.1 3.8v-7.6Z" fill="white" />
+    <path d="M13.1 14.2h13.8" stroke="white" strokeWidth="2.2" strokeLinecap="round" />
+    <circle cx="32.4" cy="7.7" r="2.1" fill="#7EF0D0" stroke="#17131F" strokeWidth="1.2" />
+  </svg>
+}
+
 const generationRates: Record<GenerationMethod, number> = {
   '文生视频': .18, '图生视频': .18, '真实素材运镜': .18, '确定性合成': 0,
 }
@@ -127,11 +145,10 @@ function LoginScreen({ onAuthenticated }: { onAuthenticated: (token: string) => 
 
   return <main className="login-page">
     <section className="login-story">
-      <div className="login-brand"><span><Film size={19} /></span><strong>小店导演</strong></div>
+      <div className="login-brand"><BrandMark /><strong>小店导演</strong></div>
       <div className="login-message">
         <span className="login-kicker">AI VIDEO WORKSPACE</span>
         <h1>让一个好想法，<br />成为一支好视频。</h1>
-        <p>从商品信息、创意方向到分镜与成片，在一个可控的导演工作流里完成。</p>
       </div>
       <div className="login-proof"><ShieldCheck size={17} /><span>生成服务密钥只保存在服务端，不会写入浏览器或公开仓库。</span></div>
     </section>
@@ -470,7 +487,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
     <div className={`app-shell ${stage === 'brief' ? 'home-mode' : ''}`}>
       <header className="topbar">
         <button className="brand" onClick={() => goTo('brief')} aria-label="返回项目起点">
-          <span className="brand-mark"><Film size={18} /></span>
+          <span className="brand-mark"><BrandMark /></span>
           <span><strong>小店导演</strong><small>Shop Director</small></span>
         </button>
         <div className="project-title">
