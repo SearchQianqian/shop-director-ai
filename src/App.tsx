@@ -133,7 +133,7 @@ function LoginScreen({ onAuthenticated }: { onAuthenticated: (token: string) => 
         <h1>让一个好想法，<br />成为一支好视频。</h1>
         <p>从商品信息、创意方向到分镜与成片，在一个可控的导演工作流里完成。</p>
       </div>
-      <div className="login-proof"><ShieldCheck size={17} /><span>模型密钥只保存在服务端，不会写入浏览器或公开仓库。</span></div>
+      <div className="login-proof"><ShieldCheck size={17} /><span>生成服务密钥只保存在服务端，不会写入浏览器或公开仓库。</span></div>
     </section>
     <section className="login-panel">
       <form className="login-card" onSubmit={submit}>
@@ -144,10 +144,10 @@ function LoginScreen({ onAuthenticated }: { onAuthenticated: (token: string) => 
           {error && <p className="login-error">{error}</p>}
           <button className="login-submit" disabled={loading}>{loading ? <><LoaderCircle className="spin" size={16} />正在验证</> : <>进入工作台<ArrowRight size={16} /></>}</button>
         </> : <>
-          <div className="auth-pending"><ShieldCheck size={20} /><strong>付费能力尚未开放</strong><p>当前版本没有配置模型 API，因此不会产生费用。服务端鉴权部署后，这里将启用你的专属账号。</p></div>
+          <div className="auth-pending"><ShieldCheck size={20} /><strong>付费能力尚未开放</strong><p>当前版本没有配置生成服务，因此不会产生费用。服务端鉴权部署后，这里将启用你的专属账号。</p></div>
           <button type="button" className="login-submit" onClick={() => onAuthenticated('local-demo')}>进入安全演示模式<ArrowRight size={16} /></button>
         </>}
-        <p className="login-footnote">登录即表示你理解：生成任务将在确认预算后才会调用模型。</p>
+        <p className="login-footnote">登录即表示你理解：生成任务将在确认预算后才会启动。</p>
       </form>
     </section>
   </main>
@@ -302,7 +302,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
         setVideoError('')
         setAudioTask(null)
         setMixedVideoUrl('')
-        notify(`Qwen 已选择“${run.strategyName}”，确认预算后开始生成`)
+        notify(`AI 导演已选择“${run.strategyName}”，确认预算后开始生成`)
         window.scrollTo({ top: 0, behavior: 'smooth' })
         setAgentLaunching(false)
         return
@@ -528,7 +528,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
 
       <aside className="inspector">
         <div className="inspector-title"><span><SlidersHorizontal size={15} />生成设置</span><button aria-label="设置"><Settings2 size={15} /></button></div>
-        <div className={`model-select ${hasBrief ? '' : 'empty'}`}><small>视频模型</small><strong>{hasBrief ? 'MiniMax H3 Lite' : '尚未匹配'}</strong><span>{hasBrief ? '480P · 已接入真实 API' : '待输入'}</span>{!hasBrief && <p>填写创作意图后自动匹配</p>}</div>
+        <div className={`model-select ${hasBrief ? '' : 'empty'}`}><small>视频生成服务</small><strong>{hasBrief ? '智能视频生成' : '尚未匹配'}</strong><span>{hasBrief ? '480P · 服务已连接' : '待输入'}</span>{!hasBrief && <p>填写创作意图后自动匹配</p>}</div>
         <div className="settings-group">
           <span className="inspector-label">创作设置</span>
           <label><span>画幅</span><select value={videoSettings.aspectRatio} onChange={(e) => setVideoSettings({ ...videoSettings, aspectRatio: e.target.value as VideoSettings['aspectRatio'] })}><option>9:16</option><option>16:9</option><option>1:1</option></select></label>
@@ -540,7 +540,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
           <label><span>帧率</span><select value={videoSettings.frameRate} onChange={(e) => setVideoSettings({ ...videoSettings, frameRate: Number(e.target.value) as VideoSettings['frameRate'] })}><option value="24">24 FPS</option><option value="25">25 FPS</option><option value="30">30 FPS</option><option value="60">60 FPS</option></select></label>
           <label><span>质量</span><select value={videoSettings.quality} onChange={(e) => setVideoSettings({ ...videoSettings, quality: e.target.value as VideoSettings['quality'] })}><option>标准</option><option>高清</option></select></label>
           <label><span>编码</span><select value={videoSettings.codec} onChange={(e) => setVideoSettings({ ...videoSettings, codec: e.target.value as VideoSettings['codec'] })}><option>H.264</option><option>H.265</option></select></label>
-          <p className="settings-note">默认 20 秒由 15 秒 H3 Lite 画面与 5 秒转化收尾合成；当前仅进行逐镜旁白与配乐混音。</p>
+          <p className="settings-note">默认生成 20 秒动态画面；当前仅进行逐镜旁白与配乐混音，不叠加字幕和画面文案。</p>
         </div>}
         <div className="inspector-block">
           <span className="inspector-label">本次制作</span>
@@ -549,7 +549,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
           <div className="metric-row"><span><CircleDollarSign size={15} />预估费用</span><strong>{shots.length ? `¥${estimatedCost}` : '—'}</strong></div>
         </div>
         <div className="budget-track"><span style={{ width: `${Math.min(estimatedCost / 10 * 100, 100)}%` }} /></div>
-        <p className="budget-copy">预算上限 ¥10.00 · 修改文字和顺序不产生模型费用</p>
+        <p className="budget-copy">预算上限 ¥10.00 · 修改文字和顺序不产生生成费用</p>
         <div className="inspector-block asset-summary">
           <span className="inspector-label">真实素材</span>
           <strong>{assets.length || 0} / 5</strong>
@@ -567,7 +567,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
             ? mixedVideoUrl
               ? <button className="primary-button" onClick={() => goTo('export')}><Film size={17} />查看成片</button>
               : <button className="primary-button" onClick={continueToSound}><Layers3 size={17} />继续声音与包装</button>
-            : <button className="primary-button" onClick={startRealVideo} disabled={!backendConnected || ['submitted', 'queued', 'processing'].includes(videoTask?.status || '')}>{['submitted', 'queued', 'processing'].includes(videoTask?.status || '') ? <><LoaderCircle className="spin" size={17} />H3 Lite 生成中</> : <><Sparkles size={17} />确认约 ¥{(Math.min(15, Math.max(4, totalDuration || 4)) * .18).toFixed(2)} 并生成</>}</button>
+            : <button className="primary-button" onClick={startRealVideo} disabled={!backendConnected || ['submitted', 'queued', 'processing'].includes(videoTask?.status || '')}>{['submitted', 'queued', 'processing'].includes(videoTask?.status || '') ? <><LoaderCircle className="spin" size={17} />视频生成中</> : <><Sparkles size={17} />确认约 ¥{(Math.min(15, Math.max(4, totalDuration || 4)) * .18).toFixed(2)} 并生成</>}</button>
         ) : stage === 'export' ? (
           <button className="primary-button" onClick={downloadFinalVideo} disabled={!mixedVideoUrl}><Download size={17} />导出 MP4</button>
         ) : stage === 'brief' ? (
@@ -605,7 +605,7 @@ function BriefStep({ brief, setBrief, assets, setAssets, handleAssets, videoSett
       </div>
       <textarea rows={5} value={brief.goal} onChange={(e) => field('goal', e.target.value)} placeholder="描述你想要的视频，例如：为秋季新品桂花拿铁做一支 20 秒竖屏视频，吸引附近上班族本周到店尝鲜……" />
       <div className="composer-footer">
-        <div className="quick-settings"><span>{videoSettings.aspectRatio}</span><span>{videoSettings.targetDuration === '自动' ? '自动时长' : videoSettings.targetDuration}</span><span>智能匹配模型</span></div>
+        <div className="quick-settings"><span>{videoSettings.aspectRatio}</span><span>{videoSettings.targetDuration === '自动' ? '自动时长' : videoSettings.targetDuration}</span><span>智能生成</span></div>
         <button className="agent-create-button" onClick={onLaunch} disabled={!briefReady || launching}>{launching ? <><LoaderCircle className="spin" size={16} />正在创建任务</> : <><Sparkles size={16} />开始制作</>}</button>
       </div>
     </div>
@@ -681,8 +681,8 @@ function StoryboardStep({ shots, updateShot, removeShot, addShot, totalDuration,
   const cost = estimateProductionCost(totalDuration)
 
   return <section className="storyboard-stage">
-    <StepHeading kicker="可审核分镜" title="每一镜，都要有拍它的理由。" copy={`当前 ${shots.length} 个镜头，共 ${totalDuration} 秒。先核对卖点、素材和风险，再把预算交给模型。`} />
-    <div className="draft-origin"><Sparkles size={14} /><span><strong>{plannerProvider.startsWith('groq:qwen') ? 'Qwen 智能策划' : plannerProvider === 'mock-fallback' ? '安全回退方案' : '本地规则草案'}</strong>{plannerProvider.startsWith('groq:qwen') ? '已由 Qwen 理解经营目标并生成分镜，所有字段仍可审核与修改。' : plannerProvider === 'mock-fallback' ? '语言模型暂时不可用，已自动切换为规则方案，避免任务中断。' : '当前由商品信息与创意规则生成，所有字段均可编辑。'}</span></div>
+    <StepHeading kicker="可审核分镜" title="每一镜，都要有拍它的理由。" copy={`当前 ${shots.length} 个镜头，共 ${totalDuration} 秒。先核对卖点、素材和风险，再确认生成预算。`} />
+    <div className="draft-origin"><Sparkles size={14} /><span><strong>{plannerProvider === 'mock-fallback' ? '安全回退方案' : 'AI 导演策划'}</strong>{plannerProvider === 'mock-fallback' ? '智能策划暂时不可用，已自动切换为规则方案，避免任务中断。' : 'AI 导演已理解经营目标并生成分镜，所有字段仍可审核与修改。'}</span></div>
     <div className="evidence-dashboard">
       <div><FileCheck2 size={16} /><span><small>卖点覆盖</small><strong>{covered} / {shots.length} 镜有依据</strong></span></div>
       <div><Link2 size={16} /><span><small>素材就绪</small><strong>{readyAssets} / {shots.length} 镜已绑定</strong></span></div>
@@ -705,7 +705,7 @@ function StoryboardStep({ shots, updateShot, removeShot, addShot, totalDuration,
             <label><span><Route size={12} />生成路线</span><select value={shot.generationMethod} onChange={(e) => updateShot(shot.id, { generationMethod: e.target.value as GenerationMethod })}><option>文生视频</option><option>图生视频</option><option>真实素材运镜</option><option>确定性合成</option></select></label>
             <div className={`risk-cell risk-${shot.riskLevel}`}><span>风险 {shot.riskLevel}</span><p>{shot.riskNote}</p></div>
           </div>
-          <div className="shot-actions"><span>{shot.generationMethod} · {Math.min(15, totalDuration)} 秒模型画面 + {Math.max(0, totalDuration - 15)} 秒收尾</span><button onClick={() => removeShot(shot.id)}><Trash2 size={14} />删除</button></div>
+          <div className="shot-actions"><span>{shot.generationMethod} · {totalDuration} 秒动态画面</span><button onClick={() => removeShot(shot.id)}><Trash2 size={14} />删除</button></div>
         </div>
       </article>)}
       <button className="add-shot" onClick={addShot}><Plus size={20} />增加一个镜头</button>
@@ -725,7 +725,7 @@ function GenerateStep({ brief, shots, updateShot, removeShot, addShot, retryShot
 }) {
   const pending = ['submitted', 'queued', 'processing'].includes(videoTask?.status || '')
   return <section>
-    <StepHeading kicker="导演 Agent" title={videoTask?.status === 'succeeded' ? '真实视频已经生成。' : videoTask ? '你可以先离开，H3 Lite 正在制作。' : '方案已就绪，确认预算后开始生成。'} copy={plannerProvider.startsWith('groq:qwen') ? 'Qwen 已完成策略选择、分镜规划与工具分配；确认预算后将调用 MiniMax H3 Lite 生成真实视频。' : 'Agent 已完成策略选择、分镜规划与工具分配；确认预算后调用真实视频模型。'} />
+    <StepHeading kicker="导演 Agent" title={videoTask?.status === 'succeeded' ? '真实视频已经生成。' : videoTask ? '你可以先离开，视频正在制作。' : '方案已就绪，确认预算后开始生成。'} copy="AI 导演已完成策略选择、分镜规划与生成任务编排；确认预算后开始制作真实视频。" />
     <div className="agent-plan">
       <div className="agent-plan-head"><span><Sparkles size={15} />本次自动决策</span><small>可解释、可修改</small></div>
       <div className="agent-plan-grid">
@@ -734,7 +734,7 @@ function GenerateStep({ brief, shots, updateShot, removeShot, addShot, retryShot
         <div><small>工具编排</small><strong>{Math.min(15, shots.reduce((sum, shot) => sum + shot.duration, 0))} 秒生成 → {Math.max(0, shots.reduce((sum, shot) => sum + shot.duration, 0) - 15)} 秒转化收尾</strong><span>自动路由</span></div>
       </div>
       <div className="director-rationale">
-        <div className="rationale-title"><ScanSearch size={15} /><span><small>Qwen 决策依据</small><strong>{plannerRationale || '正在整理导演判断'}</strong></span></div>
+        <div className="rationale-title"><ScanSearch size={15} /><span><small>AI 导演决策依据</small><strong>{plannerRationale || '正在整理导演判断'}</strong></span></div>
         <div className="rationale-factors">
           <span><small>经营目标</small>{brief.goal || '待补充'}</span>
           <span><small>目标顾客</small>{brief.audience || '未指定，采用通用受众'}</span>
@@ -747,9 +747,9 @@ function GenerateStep({ brief, shots, updateShot, removeShot, addShot, retryShot
       <span className="done"><Check size={13} />理解商品与目标</span>
       <span className="done"><Check size={13} />选择创意策略</span>
       <span className="done"><Check size={13} />生成并校验分镜</span>
-      <span className={completion === shots.length ? 'done' : pending ? 'running' : ''}>{completion === shots.length ? <Check size={13} /> : pending ? <LoaderCircle className="spin" size={13} /> : <Clock3 size={13} />}{completion === shots.length ? '真实视频已完成' : pending ? 'H3 Lite 生成中' : '等待预算确认'}</span>
+      <span className={completion === shots.length ? 'done' : pending ? 'running' : ''}>{completion === shots.length ? <Check size={13} /> : pending ? <LoaderCircle className="spin" size={13} /> : <Clock3 size={13} />}{completion === shots.length ? '真实视频已完成' : pending ? '视频生成中' : '等待预算确认'}</span>
     </div>
-    <div className="generation-summary"><div><strong>{completion}/{shots.length}</strong><span>镜头完成</span></div><div className="overall-progress"><span style={{ width: `${shots.length ? completion / shots.length * 100 : 0}%` }} /></div><small>{backendConnected ? `${plannerProvider.startsWith('groq:qwen') ? 'Qwen 策划' : plannerProvider === 'mock-fallback' ? '规则回退' : '后端策划'} · H3 Lite 480P 已连接` : '本地演示 · 不产生费用'}</small></div>
+    <div className="generation-summary"><div><strong>{completion}/{shots.length}</strong><span>镜头完成</span></div><div className="overall-progress"><span style={{ width: `${shots.length ? completion / shots.length * 100 : 0}%` }} /></div><small>{backendConnected ? `${plannerProvider === 'mock-fallback' ? '规则回退' : 'AI 导演策划'} · 480P 生成服务已连接` : '本地演示 · 不产生费用'}</small></div>
     {videoError && <div className="video-task-error"><ShieldAlert size={16} /><span><strong>生成未完成</strong>{videoError}</span></div>}
     <details className="inline-storyboard" open={!videoTask}>
       <summary><span><Film size={15} />完整分镜 · {shots.length} 镜</span><small>展开后可直接修改，生成 Prompt 会使用最新内容</small><ChevronDown size={15} /></summary>
@@ -936,7 +936,7 @@ function SoundDirector({ brief, shots, audioPlan, setAudioPlan, shotVoiceovers, 
       </button>)}</div>
     </div>}
     <div className="sound-plan-actions">
-      <div><strong>MiniMax Speech 02 Turbo</strong><span>{shots.filter((shot) => shotVoiceovers[shot.id]?.trim()).length} 个镜头有旁白 · 预计约 ¥{(narrationText.length * .00006 * 7.2).toFixed(3)}</span></div>
+      <div><strong>智能分镜旁白</strong><span>{shots.filter((shot) => shotVoiceovers[shot.id]?.trim()).length} 个镜头有旁白 · 预计约 ¥{(narrationText.length * .00006 * 7.2).toFixed(3)}</span></div>
       <button onClick={generateVoiceover} disabled={!narrationText || audioBusy}>{audioBusy ? <><LoaderCircle className="spin" size={14} />生成旁白中</> : <><Sparkles size={14} />生成分镜旁白</>}</button>
     </div>
     {audioTask?.audio_url && <div className="audio-result custom-audio-result"><div><span>连续试听全部旁白</span><small>{Object.keys(shotAudioTasks).length} 段 · 按 {timelineDuration} 秒镜头时间线播放</small></div><div className="voice-preview"><button type="button" onClick={toggleTimelineVoice}>{voicePlaying ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}{voicePlaying ? '暂停全部' : '连续试听'}</button><span><i style={{ width: `${timelineDuration ? timelineElapsed / timelineDuration * 100 : 0}%` }} /></span></div><button onClick={mixVoiceover} disabled={mixing || Boolean(mixedVideoUrl)}>{mixedVideoUrl ? <><Check size={14} />成片包装完成</> : mixing ? <><LoaderCircle className="spin" size={14} />包装成片中</> : <><Layers3 size={14} />按分镜包装成片</>}</button></div>}
@@ -957,7 +957,7 @@ function ExportStep({ brief, shots, totalDuration, notify, videoSettings, videoU
         <div className="preview-timeline"><span className={playing ? 'animate' : ''} /></div>
       </div>
       <div className="export-panel">
-        <div className="delivery-card"><span>输出规格</span><dl><div><dt>画幅</dt><dd>{videoSettings.aspectRatio}</dd></div><div><dt>时长</dt><dd>{totalDuration} 秒</dd></div><div><dt>分辨率</dt><dd>{videoSettings.resolution}</dd></div><div><dt>帧率</dt><dd>{videoSettings.frameRate} FPS</dd></div><div><dt>编码</dt><dd>{videoSettings.codec} · MP4</dd></div><div><dt>质量</dt><dd>{videoSettings.quality}</dd></div></dl><p className="delivery-note">镜头由 H3 Lite 以 480P 生成；逐镜旁白、配乐与编码由 FFmpeg 合成。</p></div>
+        <div className="delivery-card"><span>输出规格</span><dl><div><dt>画幅</dt><dd>{videoSettings.aspectRatio}</dd></div><div><dt>时长</dt><dd>{totalDuration} 秒</dd></div><div><dt>分辨率</dt><dd>{videoSettings.resolution}</dd></div><div><dt>帧率</dt><dd>{videoSettings.frameRate} FPS</dd></div><div><dt>编码</dt><dd>{videoSettings.codec} · MP4</dd></div><div><dt>质量</dt><dd>{videoSettings.quality}</dd></div></dl><p className="delivery-note">视频生成、逐镜旁白、配乐和编码已自动完成。</p></div>
         <div className="checklist"><span>发布前检查</span>{['商品与品牌一致', '旁白与镜头对齐', '结尾无重复语音', '音乐版权已确认'].map((item) => <label key={item}><input type="checkbox" defaultChecked /><span><Check size={13} /></span>{item}</label>)}</div>
         <button className="wide-secondary" onClick={() => notify('已创建一个可修改的副本')}><Pencil size={15} />返回修改分镜</button>
       </div>
