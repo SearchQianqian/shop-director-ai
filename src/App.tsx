@@ -159,6 +159,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
   const [videoError, setVideoError] = useState('')
   const [audioPlan, setAudioPlan] = useState<AudioPlan>({ voiceover: '', voiceStyle: '自然、温暖、可信', bgmMood: '轻快、克制、不抢旁白', soundEffects: [] })
   const [audioTask, setAudioTask] = useState<AudioTaskResponse | null>(null)
+  const [shotAudioTasks, setShotAudioTasks] = useState<Record<string, AudioTaskResponse>>({})
   const [audioBusy, setAudioBusy] = useState(false)
   const [mixing, setMixing] = useState(false)
   const [mixedVideoUrl, setMixedVideoUrl] = useState('')
@@ -367,15 +368,18 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
   }
 
   const generateVoiceover = async () => {
-    const narration = shots.map((shot) => shotVoiceovers[shot.id]?.trim()).filter(Boolean).join(' ')
-    if (!narration || audioBusy) return
+    const voicedShots = shots.filter((shot) => shotVoiceovers[shot.id]?.trim())
+    if (!voicedShots.length || audioBusy) return
     setAudioBusy(true)
     try {
-      const result = await createVoiceover(narration)
-      setAudioTask(result)
+      const results = await Promise.all(voicedShots.map(async (shot) => [shot.id, await createVoiceover(shotVoiceovers[shot.id].trim())] as const))
+      const tasks = Object.fromEntries(results)
+      const narration = voicedShots.map((shot) => shotVoiceovers[shot.id].trim()).join(' ')
+      setShotAudioTasks(tasks)
+      setAudioTask(results[0]?.[1] || null)
       setAudioPlan((current) => ({ ...current, voiceover: narration }))
       setMixedVideoUrl('')
-      notify('AI 旁白生成完成')
+      notify(`${results.length} 段分镜旁白已分别生成`)
     } catch (reason) {
       notify(reason instanceof Error ? reason.message : '旁白生成失败')
     } finally {
@@ -384,13 +388,14 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
   }
 
   const mixVoiceover = async () => {
-    if (!videoTask?.video_url || !audioTask?.audio_url || mixing) return
+    const firstVoice = Object.values(shotAudioTasks)[0]?.audio_url || audioTask?.audio_url
+    if (!videoTask?.video_url || !firstVoice || mixing) return
     setMixing(true)
     try {
       const music = soundTemplates.find((item) => item.id === selectedSoundId)
       const sourceVideoDuration = Math.min(15, Math.max(4, totalDuration || 4))
       const finalDuration = Math.max(sourceVideoDuration, targetDurationSeconds)
-      const result = await createMediaMix(videoTask.video_url, audioTask.audio_url, music?.preview_url || '', finalDuration, sourceVideoDuration, {
+      const result = await createMediaMix(videoTask.video_url, firstVoice, music?.preview_url || '', finalDuration, sourceVideoDuration, {
         voiceoverText: shots.map((shot) => shotVoiceovers[shot.id]?.trim()).filter(Boolean).join(' '),
         brand: brief.brand,
         product: brief.product,
@@ -401,11 +406,12 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
           start_seconds: shots.slice(0, index).reduce((sum, item) => sum + item.duration, 0),
           duration_seconds: shot.duration,
           narration: shotVoiceovers[shot.id] || '',
-          overlay: shot.overlay || (shot.generationMethod === '确定性合成' ? [brief.price, brief.cta].filter(Boolean).join('｜') : ''),
+          overlay: '',
+          voice_url: shotAudioTasks[shot.id]?.audio_url,
         })),
       })
       setMixedVideoUrl(result.media_url)
-      notify(music ? `已加入“${music.name}”、字幕与品牌包装` : '已完成旁白、字幕与品牌包装')
+      notify(music ? `已逐镜对齐旁白并加入“${music.name}”` : '已完成逐镜旁白对齐')
     } catch (reason) {
       notify(reason instanceof Error ? reason.message : '音视频合成失败')
     } finally {
@@ -489,7 +495,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
         <div className="advanced-nav">
           <span>需要时再调整</span>
           <button className={stage === 'concept' ? 'active' : ''} onClick={() => goTo('concept')}><Sparkles size={14} />创意策略</button>
-          <button className={stage === 'storyboard' ? 'active' : ''} onClick={() => goTo('storyboard')}><Film size={14} />分镜与字幕</button>
+          <button className={stage === 'storyboard' ? 'active' : ''} onClick={() => goTo('storyboard')}><Film size={14} />分镜设计</button>
         </div>
         <div className="sidebar-note">
           <span>默认自动完成</span>
@@ -520,7 +526,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
           <label><span>帧率</span><select value={videoSettings.frameRate} onChange={(e) => setVideoSettings({ ...videoSettings, frameRate: Number(e.target.value) as VideoSettings['frameRate'] })}><option value="24">24 FPS</option><option value="25">25 FPS</option><option value="30">30 FPS</option><option value="60">60 FPS</option></select></label>
           <label><span>质量</span><select value={videoSettings.quality} onChange={(e) => setVideoSettings({ ...videoSettings, quality: e.target.value as VideoSettings['quality'] })}><option>标准</option><option>高清</option></select></label>
           <label><span>编码</span><select value={videoSettings.codec} onChange={(e) => setVideoSettings({ ...videoSettings, codec: e.target.value as VideoSettings['codec'] })}><option>H.264</option><option>H.265</option></select></label>
-          <p className="settings-note">默认 20 秒由 15 秒 H3 Lite 画面与 5 秒转化收尾合成；字幕、价格与 Logo 由 FFmpeg 精确叠加。</p>
+          <p className="settings-note">默认 20 秒由 15 秒 H3 Lite 画面与 5 秒转化收尾合成；当前仅进行逐镜旁白与配乐混音。</p>
         </div>}
         <div className="inspector-block">
           <span className="inspector-label">本次制作</span>
@@ -597,7 +603,7 @@ function BriefStep({ brief, setBrief, assets, setAssets, handleAssets, videoSett
     <details className="brief-details">
       <summary><span><SlidersHorizontal size={14} />更多控制</span><small>品牌、卖点、价格与行动指引</small><ChevronDown size={15} /></summary>
       <div className="brief-fields-panel">
-      <div className="panel-heading"><span>商品信息</span><small>用于生成脚本与字幕</small></div>
+      <div className="panel-heading"><span>商品信息</span><small>用于生成脚本与镜头方案</small></div>
       <div className="form-grid">
       <label><span>品牌或小店名称</span><input placeholder="例如：转角咖啡" value={brief.brand} onChange={(e) => field('brand', e.target.value)} /></label>
       <label><span>这次推广什么</span><input placeholder="例如：桂花拿铁" value={brief.product} onChange={(e) => field('product', e.target.value)} /></label>
@@ -678,7 +684,7 @@ function StoryboardStep({ shots, updateShot, removeShot, addShot, totalDuration,
           <div className="shot-copy-grid">
             <label><span>画面</span><textarea rows={2} value={shot.scene} onChange={(e) => updateShot(shot.id, { scene: e.target.value })} /></label>
             <label><span>镜头</span><input value={shot.camera} onChange={(e) => updateShot(shot.id, { camera: e.target.value })} /></label>
-            <label><span>屏幕文字</span><input value={shot.overlay} placeholder="此镜头不显示文字" onChange={(e) => updateShot(shot.id, { overlay: e.target.value })} /></label>
+            <label><span>画面备注</span><input value={shot.overlay} placeholder="仅供策划参考，暂不合成到画面" onChange={(e) => updateShot(shot.id, { overlay: e.target.value })} /></label>
           </div>
           <div className="production-route">
             <label><span><Link2 size={12} />依据素材</span><input value={shot.source} onChange={(e) => updateShot(shot.id, { source: e.target.value })} /></label>
@@ -742,7 +748,7 @@ function GenerateStep({ brief, shots, updateShot, removeShot, addShot, retryShot
             <label><span>画面描述</span><textarea rows={2} value={shot.scene} onChange={(event) => updateShot(shot.id, { scene: event.target.value })} /></label>
             <div className="inline-shot-grid">
               <label><span>镜头运动</span><input value={shot.camera} onChange={(event) => updateShot(shot.id, { camera: event.target.value })} /></label>
-              <label><span>屏幕文字</span><input value={shot.overlay} placeholder="不显示文字" onChange={(event) => updateShot(shot.id, { overlay: event.target.value })} /></label>
+              <label><span>画面备注</span><input value={shot.overlay} placeholder="仅供策划参考，暂不合成到画面" onChange={(event) => updateShot(shot.id, { overlay: event.target.value })} /></label>
               <label><span>依据素材</span><input value={shot.source} onChange={(event) => updateShot(shot.id, { source: event.target.value })} /></label>
               <label><span>生成方式</span><select value={shot.generationMethod} onChange={(event) => updateShot(shot.id, { generationMethod: event.target.value as GenerationMethod })}><option>文生视频</option><option>图生视频</option><option>真实素材运镜</option><option>确定性合成</option></select></label>
             </div>
@@ -776,18 +782,35 @@ function GenerateStep({ brief, shots, updateShot, removeShot, addShot, retryShot
 function ShotClipPreview({ src, start, end, label, order }: { src: string; start: number; end: number; label: string; order: number }) {
   const modalVideoRef = useRef<HTMLVideoElement | null>(null)
   const [open, setOpen] = useState(false)
+  const [playing, setPlaying] = useState(false)
+  const [elapsed, setElapsed] = useState(0)
+  const clipDuration = Math.max(0.1, end - start)
+  const formatClipTime = (seconds: number) => `0:${String(Math.max(0, Math.floor(seconds))).padStart(2, '0')}`
+  const toggleClip = () => {
+    const video = modalVideoRef.current
+    if (!video) return
+    if (!video.paused) { video.pause(); setPlaying(false); return }
+    if (video.currentTime < start || video.currentTime >= end) video.currentTime = start
+    video.play().then(() => setPlaying(true)).catch(() => setPlaying(false))
+  }
   return <>
     <div className="job-thumbnail shot-preview-control">
       <span>{order}</span>
       <video src={`${src}#t=${start.toFixed(2)}`} muted playsInline preload="metadata" />
       <button type="button" onClick={() => setOpen(true)} aria-label={`放大试看${label}`} title="放大试看本镜头"><Play size={15} fill="currentColor" /></button>
     </div>
-    {open && <div className="shot-preview-modal" role="dialog" aria-modal="true" aria-label={`${label}镜头预览`} onClick={() => setOpen(false)}>
+    {open && <div className="shot-preview-modal" role="dialog" aria-modal="true" aria-label={`${label}镜头预览`} onClick={() => { setOpen(false); setPlaying(false) }}>
       <div className="shot-preview-stage" onClick={(event) => event.stopPropagation()}>
-        <div className="shot-preview-head"><span><Film size={15} />{String(order).padStart(2, '0')} · {label}</span><small>{start.toFixed(1)}–{end.toFixed(1)} 秒</small><button type="button" onClick={() => setOpen(false)} aria-label="关闭预览"><X size={18} /></button></div>
-        <video ref={modalVideoRef} src={src} controls autoPlay playsInline preload="auto" onLoadedMetadata={(event) => { event.currentTarget.currentTime = start; event.currentTarget.play().catch(() => undefined) }} onTimeUpdate={(event) => {
-          if (event.currentTarget.currentTime >= end) { event.currentTarget.pause(); event.currentTarget.currentTime = start }
-        }} />
+        <div className="shot-preview-head"><span><Film size={15} />{String(order).padStart(2, '0')} · {label}</span><small>本镜 {clipDuration.toFixed(1)} 秒</small><button type="button" onClick={() => { setOpen(false); setPlaying(false) }} aria-label="关闭预览"><X size={18} /></button></div>
+        <div className="shot-preview-player" onClick={toggleClip}>
+          <video ref={modalVideoRef} src={src} playsInline preload="auto" onLoadedMetadata={(event) => { event.currentTarget.currentTime = start; setElapsed(0); event.currentTarget.play().then(() => setPlaying(true)).catch(() => setPlaying(false)) }} onTimeUpdate={(event) => {
+            const relative = Math.max(0, Math.min(clipDuration, event.currentTarget.currentTime - start))
+            setElapsed(relative)
+            if (event.currentTarget.currentTime >= end) { event.currentTarget.pause(); event.currentTarget.currentTime = start; setElapsed(0); setPlaying(false) }
+          }} onPause={() => setPlaying(false)} />
+          {!playing && <button type="button" className="shot-preview-play" aria-label="播放当前分镜"><Play size={28} fill="currentColor" /></button>}
+        </div>
+        <div className="shot-preview-controls"><button type="button" onClick={toggleClip}>{playing ? <Pause size={15} fill="currentColor" /> : <Play size={15} fill="currentColor" />}</button><strong>{formatClipTime(elapsed)} / {formatClipTime(clipDuration)}</strong><input aria-label="分镜播放进度" type="range" min="0" max={clipDuration} step="0.05" value={elapsed} onChange={(event) => { const next = Number(event.target.value); setElapsed(next); if (modalVideoRef.current) modalVideoRef.current.currentTime = start + next }} /></div>
         <p>这里只播放当前分镜；关闭后可选择“重做本镜”。</p>
       </div>
     </div>}
@@ -832,7 +855,7 @@ function SoundDirector({ brief, shots, audioPlan, setAudioPlan, shotVoiceovers, 
         return <article className="shot-audio-row" key={shot.id}>
           <span className="shot-audio-time">{String(shot.order).padStart(2, '0')}<small>{start}–{start + shot.duration}s</small></span>
           <label><span>{shot.title} · 旁白</span><input value={shotVoiceovers[shot.id] || ''} placeholder="本镜头不需要旁白" onChange={(event) => setShotVoiceovers((current) => ({ ...current, [shot.id]: event.target.value }))} /></label>
-          <label><span>屏幕包装</span><input value={shot.overlay} readOnly placeholder="本镜头无文字包装" /></label>
+          <label><span>画面文字</span><input value="暂不添加" readOnly /></label>
         </article>
       })}
     </div>
@@ -855,15 +878,15 @@ function SoundDirector({ brief, shots, audioPlan, setAudioPlan, shotVoiceovers, 
       <button onClick={generateVoiceover} disabled={!narrationText || audioBusy}>{audioBusy ? <><LoaderCircle className="spin" size={14} />生成旁白中</> : <><Sparkles size={14} />生成分镜旁白</>}</button>
     </div>
     {audioTask?.audio_url && <div className="audio-result custom-audio-result"><div><span>分镜旁白试听</span><small>{audioTask.model} · {(audioTask.duration_ms / 1000).toFixed(1)} 秒</small></div><div className="voice-preview"><button type="button" onClick={toggleVoice}>{voicePlaying ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}{voicePlaying ? '暂停' : '试听'}</button><span><i style={{ width: `${voiceProgress}%` }} /></span><audio ref={voicePlayerRef} src={audioTask.audio_url} preload="metadata" onTimeUpdate={(event) => setVoiceProgress(event.currentTarget.duration ? event.currentTarget.currentTime / event.currentTarget.duration * 100 : 0)} onEnded={() => { setVoicePlaying(false); setVoiceProgress(0) }} /></div><button onClick={mixVoiceover} disabled={mixing || Boolean(mixedVideoUrl)}>{mixedVideoUrl ? <><Check size={14} />成片包装完成</> : mixing ? <><LoaderCircle className="spin" size={14} />包装成片中</> : <><Layers3 size={14} />按分镜包装成片</>}</button></div>}
-    <div className="auto-packaging"><span><Check size={13} />逐句字幕</span><span><Check size={13} />品牌角标</span><span className={brief.price ? '' : 'muted'}><Check size={13} />价格贴纸</span><span className={brief.cta ? '' : 'muted'}><Check size={13} />行动指引</span></div>
-    <p className="sound-roadmap">系统会自动完成配乐、闪避混音和文字包装；完成后才能进入最终成片和导出。</p>
+    <div className="auto-packaging"><span><Check size={13} />逐镜旁白</span><span><Check size={13} />镜头起点对齐</span><span><Check size={13} />超时自动截断</span><span><Check size={13} />背景音乐闪避</span></div>
+    <p className="sound-roadmap">当前版本暂不添加字幕与画面文案；每段旁白会在对应镜头切换后开始，并在镜头结束时停止。</p>
   </section>
 }
 
 function ExportStep({ brief, shots, totalDuration, notify, videoSettings, videoUrl }: { brief: Brief; shots: Shot[]; totalDuration: number; notify: (message: string) => void; videoSettings: VideoSettings; videoUrl: string }) {
   const [playing, setPlaying] = useState(false)
   return <section>
-    <StepHeading kicker="成片预览" title="交付前，再看最后一遍。" copy="当前成片已由 FFmpeg 准确叠加字幕、品牌角标、价格与行动指引。" />
+    <StepHeading kicker="成片预览" title="交付前，再看最后一遍。" copy="当前成片已完成逐镜旁白对齐与背景音乐混音，暂不叠加字幕和画面文案。" />
     <div className="export-layout">
       <div className={`phone-preview ${playing ? 'playing' : ''}`}>
         {videoUrl ? <video className="final-video" src={videoUrl} controls autoPlay={playing} playsInline /> : <div className="preview-scene"><div className="sun-disc" /><div className="cup"><span /></div><div className="preview-grain" /></div>}
@@ -872,8 +895,8 @@ function ExportStep({ brief, shots, totalDuration, notify, videoSettings, videoU
         <div className="preview-timeline"><span className={playing ? 'animate' : ''} /></div>
       </div>
       <div className="export-panel">
-        <div className="delivery-card"><span>输出规格</span><dl><div><dt>画幅</dt><dd>{videoSettings.aspectRatio}</dd></div><div><dt>时长</dt><dd>{totalDuration} 秒</dd></div><div><dt>分辨率</dt><dd>{videoSettings.resolution}</dd></div><div><dt>帧率</dt><dd>{videoSettings.frameRate} FPS</dd></div><div><dt>编码</dt><dd>{videoSettings.codec} · MP4</dd></div><div><dt>质量</dt><dd>{videoSettings.quality}</dd></div></dl><p className="delivery-note">镜头由 H3 Lite 以 480P 生成；字幕、价格、Logo 与编码由 FFmpeg 合成。</p></div>
-        <div className="checklist"><span>发布前检查</span>{['商品与品牌一致', '价格与活动准确', '字幕在安全区域', '音乐版权已确认'].map((item) => <label key={item}><input type="checkbox" defaultChecked /><span><Check size={13} /></span>{item}</label>)}</div>
+        <div className="delivery-card"><span>输出规格</span><dl><div><dt>画幅</dt><dd>{videoSettings.aspectRatio}</dd></div><div><dt>时长</dt><dd>{totalDuration} 秒</dd></div><div><dt>分辨率</dt><dd>{videoSettings.resolution}</dd></div><div><dt>帧率</dt><dd>{videoSettings.frameRate} FPS</dd></div><div><dt>编码</dt><dd>{videoSettings.codec} · MP4</dd></div><div><dt>质量</dt><dd>{videoSettings.quality}</dd></div></dl><p className="delivery-note">镜头由 H3 Lite 以 480P 生成；逐镜旁白、配乐与编码由 FFmpeg 合成。</p></div>
+        <div className="checklist"><span>发布前检查</span>{['商品与品牌一致', '旁白与镜头对齐', '结尾无重复语音', '音乐版权已确认'].map((item) => <label key={item}><input type="checkbox" defaultChecked /><span><Check size={13} /></span>{item}</label>)}</div>
         <button className="wide-secondary" onClick={() => notify('已创建一个可修改的副本')}><Pencil size={15} />返回修改分镜</button>
       </div>
     </div>

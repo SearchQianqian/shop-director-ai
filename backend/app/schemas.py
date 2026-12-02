@@ -133,11 +133,12 @@ class MediaSegment(BaseModel):
     duration_seconds: float = Field(gt=0.0, le=120.0)
     narration: str = Field(default="", max_length=1000)
     overlay: str = Field(default="", max_length=160)
+    voice_url: str | None = None
 
 
 class MediaMixCreate(BaseModel):
     video_url: str
-    voice_url: str
+    voice_url: str | None = None
     music_url: str | None = None
     music_volume: float = Field(default=0.18, ge=0.0, le=1.0)
     duration_seconds: float = Field(default=19.0, ge=2.0, le=120.0)
