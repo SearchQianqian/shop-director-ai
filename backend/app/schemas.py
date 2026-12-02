@@ -127,6 +127,14 @@ class AudioTaskResponse(BaseModel):
     estimated_cost_usd: float = 0.0
 
 
+class MediaSegment(BaseModel):
+    order: int = Field(ge=1, le=99)
+    start_seconds: float = Field(ge=0.0, le=120.0)
+    duration_seconds: float = Field(gt=0.0, le=120.0)
+    narration: str = Field(default="", max_length=1000)
+    overlay: str = Field(default="", max_length=160)
+
+
 class MediaMixCreate(BaseModel):
     video_url: str
     voice_url: str
@@ -139,6 +147,7 @@ class MediaMixCreate(BaseModel):
     product: str = Field(default="", max_length=120)
     price: str = Field(default="", max_length=120)
     cta: str = Field(default="", max_length=160)
+    segments: list[MediaSegment] = Field(default_factory=list, max_length=20)
 
 
 class MediaMixResponse(BaseModel):

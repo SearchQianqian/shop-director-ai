@@ -64,6 +64,30 @@ def _write_srt(text: str, duration: float, destination: Path) -> bool:
     return True
 
 
+def _write_segmented_srt(segments: list, duration: float, destination: Path) -> bool:
+    blocks: list[str] = []
+    caption_index = 1
+    for segment in segments:
+        captions = _split_captions(segment.narration)
+        if not captions:
+            continue
+        start = min(duration, segment.start_seconds)
+        end = min(duration, start + segment.duration_seconds)
+        usable = max(0.2, end - start)
+        weights = [max(4, len(item)) for item in captions]
+        total_weight = sum(weights)
+        cursor = start
+        for caption, weight in zip(captions, weights):
+            caption_end = min(end, cursor + usable * weight / total_weight)
+            blocks.append(f"{caption_index}\n{_srt_time(cursor)} --> {_srt_time(caption_end)}\n{caption}\n")
+            cursor = caption_end
+            caption_index += 1
+    if not blocks:
+        return False
+    destination.write_text("\n".join(blocks), encoding="utf-8")
+    return True
+
+
 def _write_label(text: str, destination: Path) -> bool:
     clean = " ".join(text.replace("\n", " ").split()).strip()
     if not clean:
@@ -103,7 +127,8 @@ def mix_media(payload: MediaMixCreate) -> str:
     _download(payload.video_url, video_path)
     _download(payload.voice_url, voice_path)
 
-    has_subtitles = _write_srt(payload.voiceover_text, payload.duration_seconds, subtitle_path)
+    has_subtitles = (_write_segmented_srt(payload.segments, payload.duration_seconds, subtitle_path)
+                     if payload.segments else _write_srt(payload.voiceover_text, payload.duration_seconds, subtitle_path))
     has_brand = _write_label(payload.brand or payload.product, brand_path)
     has_price = _write_label(payload.price, price_path)
     has_cta = _write_label(payload.cta, cta_path)
@@ -122,6 +147,17 @@ def mix_media(payload: MediaMixCreate) -> str:
             "drawbox=x=22:y=22:w=210:h=48:color=black@0.48:t=fill",
             f"drawtext=fontfile={FONT_FILE}:textfile={brand_path}:fontcolor=white:fontsize=22:x=38:y=34",
         ])
+    for segment in payload.segments:
+        segment_path = MEDIA_DIR / f"{job_id}-segment-{segment.order}.txt"
+        if not _write_label(segment.overlay, segment_path):
+            continue
+        start = min(payload.duration_seconds, segment.start_seconds)
+        end = min(payload.duration_seconds, start + segment.duration_seconds)
+        visual_filters.append(
+            f"drawtext=fontfile={FONT_FILE}:textfile={segment_path}:fontcolor=white:fontsize=23:"
+            f"x=(w-text_w)/2:y=h*0.18:box=1:boxcolor=black@0.45:boxborderw=10:"
+            f"enable='between(t,{start:.2f},{end:.2f})'"
+        )
     end_start = max(0.0, payload.duration_seconds - 3.8)
     if has_price:
         visual_filters.extend([

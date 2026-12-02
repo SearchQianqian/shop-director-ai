@@ -1,7 +1,7 @@
 from pathlib import Path
 
-from app.media_mix import _split_captions, _srt_time, _write_srt
-from app.schemas import MediaMixCreate
+from app.media_mix import _split_captions, _srt_time, _write_segmented_srt, _write_srt
+from app.schemas import MediaMixCreate, MediaSegment
 
 
 def test_split_captions_keeps_lines_screen_safe() -> None:
@@ -28,3 +28,15 @@ def test_media_mix_accepts_longer_final_duration() -> None:
     payload = MediaMixCreate(video_url="https://example.com/video.mp4", voice_url="https://example.com/voice.mp3",
                              duration_seconds=20, source_duration_seconds=15)
     assert payload.duration_seconds - payload.source_duration_seconds == 5
+
+
+def test_segmented_subtitles_follow_shot_timeline(tmp_path: Path) -> None:
+    destination = tmp_path / "segments.srt"
+    segments = [
+        MediaSegment(order=1, start_seconds=0, duration_seconds=4, narration="第一镜旁白", overlay="开场"),
+        MediaSegment(order=2, start_seconds=4, duration_seconds=5, narration="第二镜旁白", overlay="卖点"),
+    ]
+    assert _write_segmented_srt(segments, 20, destination)
+    content = destination.read_text(encoding="utf-8")
+    assert "00:00:00,000 --> 00:00:04,000" in content
+    assert "00:00:04,000 --> 00:00:09,000" in content
