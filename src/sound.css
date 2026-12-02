@@ -13,5 +13,6 @@
 .music-wave{height:26px;display:flex;align-items:center;justify-content:center;gap:2px;border-radius:7px;background:#211a2d}
 .music-wave i{display:block;width:2px;border-radius:2px;background:#a789f3}
 .music-template-list audio{display:none}
+.auto-packaging{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.auto-packaging span{display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border:1px solid rgba(170,146,255,.24);border-radius:8px;background:rgba(123,77,255,.07);color:#cfc4f6;font-size:12px}.auto-packaging span.muted{opacity:.42}.auto-packaging svg{color:#9d7cff}
 @media(max-width:900px){.music-template-list{grid-template-columns:1fr 1fr}}
 @media(max-width:560px){.music-template-list{grid-template-columns:1fr}.music-templates-title{align-items:flex-start;flex-direction:column}}

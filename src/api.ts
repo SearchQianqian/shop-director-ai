@@ -117,9 +117,9 @@ export const createVoiceover = (text: string, voiceId = 'male-qn-qingse') =>
 export const getSoundTemplates = (mood: string) =>
   request<SoundTemplate[]>(`/api/sound-templates?mood=${encodeURIComponent(mood)}`)
 
-export const createMediaMix = (videoUrl: string, voiceUrl: string, musicUrl: string, durationSeconds: number) =>
+export const createMediaMix = (videoUrl: string, voiceUrl: string, musicUrl: string, durationSeconds: number, packaging: { voiceoverText: string; brand: string; product: string; price: string; cta: string }) =>
   request<MediaMixResponse>('/api/mixes', {
     method: 'POST',
-    body: JSON.stringify({ video_url: videoUrl, voice_url: voiceUrl, music_url: musicUrl, music_volume: 0.2, duration_seconds: durationSeconds }),
+    body: JSON.stringify({ video_url: videoUrl, voice_url: voiceUrl, music_url: musicUrl, music_volume: 0.2, duration_seconds: durationSeconds, voiceover_text: packaging.voiceoverText, brand: packaging.brand, product: packaging.product, price: packaging.price, cta: packaging.cta }),
   })
 

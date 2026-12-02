@@ -349,9 +349,16 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
     setMixing(true)
     try {
       const music = soundTemplates.find((item) => item.id === selectedSoundId)
-      const result = await createMediaMix(videoTask.video_url, audioTask.audio_url, music?.preview_url || '', totalDuration || 19)
+      const actualVideoDuration = Math.min(15, Math.max(4, totalDuration || 4))
+      const result = await createMediaMix(videoTask.video_url, audioTask.audio_url, music?.preview_url || '', actualVideoDuration, {
+        voiceoverText: audioPlan.voiceover,
+        brand: brief.brand,
+        product: brief.product,
+        price: brief.price,
+        cta: brief.cta,
+      })
       setMixedVideoUrl(result.media_url)
-      notify(music ? `已加入“${music.name}”并完成自动混音` : '旁白已合成到视频')
+      notify(music ? `已加入“${music.name}”、字幕与品牌包装` : '已完成旁白、字幕与品牌包装')
     } catch (reason) {
       notify(reason instanceof Error ? reason.message : '音视频合成失败')
     } finally {
@@ -684,8 +691,9 @@ function GenerateStep({ brief, shots, updateShot, removeShot, addShot, retryShot
         <div><strong>MiniMax Speech 02 Turbo</strong><span>预计约 ¥{(audioPlan.voiceover.length * .00006 * 7.2).toFixed(3)} · 点击后才计费</span></div>
         <button onClick={generateVoiceover} disabled={!audioPlan.voiceover.trim() || audioBusy}>{audioBusy ? <><LoaderCircle className="spin" size={14} />生成旁白中</> : <><Sparkles size={14} />确认并生成旁白</>}</button>
       </div>
-      {audioTask?.audio_url && <div className="audio-result"><div><span>旁白试听</span><small>{audioTask.model} · {(audioTask.duration_ms / 1000).toFixed(1)} 秒</small></div><audio src={audioTask.audio_url} controls /><button onClick={mixVoiceover} disabled={!videoTask?.video_url || mixing || Boolean(mixedVideoUrl)}>{mixedVideoUrl ? <><Check size={14} />已合成声音</> : mixing ? <><LoaderCircle className="spin" size={14} />FFmpeg 合成中</> : <><Layers3 size={14} />合成到视频</>}</button></div>}
-      <p className="sound-roadmap">背景音乐由项目内置算法原创生成；合成时会自动循环、淡入淡出，并在旁白出现时降低音量。</p>
+      {audioTask?.audio_url && <div className="audio-result"><div><span>旁白试听</span><small>{audioTask.model} · {(audioTask.duration_ms / 1000).toFixed(1)} 秒</small></div><audio src={audioTask.audio_url} controls /><button onClick={mixVoiceover} disabled={!videoTask?.video_url || mixing || Boolean(mixedVideoUrl)}>{mixedVideoUrl ? <><Check size={14} />成片包装完成</> : mixing ? <><LoaderCircle className="spin" size={14} />包装成片中</> : <><Layers3 size={14} />自动包装成片</>}</button></div>}
+      <div className="auto-packaging"><span><Check size={13} />逐句字幕</span><span><Check size={13} />品牌角标</span><span className={brief.price ? '' : 'muted'}><Check size={13} />价格贴纸</span><span className={brief.cta ? '' : 'muted'}><Check size={13} />行动指引</span></div>
+      <p className="sound-roadmap">系统会自动完成配乐、闪避混音和文字包装；字幕跟随旁白，价格与行动指引仅在收尾出现。</p>
     </section>
     <div className="job-list">
       {shots.map((shot) => <article key={shot.id} className="job-row">
@@ -703,7 +711,7 @@ function GenerateStep({ brief, shots, updateShot, removeShot, addShot, retryShot
 function ExportStep({ brief, shots, totalDuration, notify, videoSettings, videoUrl }: { brief: Brief; shots: Shot[]; totalDuration: number; notify: (message: string) => void; videoSettings: VideoSettings; videoUrl: string }) {
   const [playing, setPlaying] = useState(false)
   return <section>
-    <StepHeading kicker="成片预览" title="交付前，再看最后一遍。" copy="当前展示 H3 Lite 生成的真实画面；下一阶段将接入云端 FFmpeg，准确叠加字幕、价格与 Logo。" />
+    <StepHeading kicker="成片预览" title="交付前，再看最后一遍。" copy="当前成片已由 FFmpeg 准确叠加字幕、品牌角标、价格与行动指引。" />
     <div className="export-layout">
       <div className={`phone-preview ${playing ? 'playing' : ''}`}>
         {videoUrl ? <video className="final-video" src={videoUrl} controls autoPlay={playing} playsInline /> : <div className="preview-scene"><div className="sun-disc" /><div className="cup"><span /></div><div className="preview-grain" /></div>}
