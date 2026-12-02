@@ -764,7 +764,7 @@ function GenerateStep({ brief, shots, updateShot, removeShot, addShot, retryShot
         const previewAt = Math.min(14.5, startAt * 15 / Math.max(1, shots.reduce((sum, item) => sum + item.duration, 0)))
         return <article key={shot.id} className="job-row">
         {videoTask?.video_url && shot.status === 'review'
-          ? <ShotClipPreview src={videoTask.video_url} start={previewAt} end={Math.min(15, previewAt + shot.duration * 15 / Math.max(1, shots.reduce((sum, item) => sum + item.duration, 0)))} label={shot.title} order={shot.order} />
+          ? <ShotClipPreview src={videoTask.video_url} start={previewAt} end={Math.min(15, previewAt + shot.duration * 15 / Math.max(1, shots.reduce((sum, item) => sum + item.duration, 0)))} duration={shot.duration} label={shot.title} order={shot.order} />
           : <div className="job-thumbnail"><span>{shot.order}</span><Film size={18} /></div>}
         <div className="job-copy"><strong>{shot.title}</strong><span>{shot.duration} 秒 · {shot.camera}</span><div className="shot-progress"><span style={{ width: `${shot.progress}%` }} /></div></div>
         <div className={`job-status ${shot.status}`}>
@@ -779,12 +779,14 @@ function GenerateStep({ brief, shots, updateShot, removeShot, addShot, retryShot
   </section>
 }
 
-function ShotClipPreview({ src, start, end, label, order }: { src: string; start: number; end: number; label: string; order: number }) {
+function ShotClipPreview({ src, start, end, duration, label, order }: { src: string; start: number; end: number; duration: number; label: string; order: number }) {
   const modalVideoRef = useRef<HTMLVideoElement | null>(null)
   const [open, setOpen] = useState(false)
   const [playing, setPlaying] = useState(false)
   const [elapsed, setElapsed] = useState(0)
-  const clipDuration = Math.max(0.1, end - start)
+  const sourceSpan = Math.max(0.1, end - start)
+  const clipDuration = Math.max(0.1, duration)
+  const previewRate = sourceSpan / clipDuration
   const formatClipTime = (seconds: number) => `0:${String(Math.max(0, Math.floor(seconds))).padStart(2, '0')}`
   const toggleClip = () => {
     const video = modalVideoRef.current
@@ -803,14 +805,14 @@ function ShotClipPreview({ src, start, end, label, order }: { src: string; start
       <div className="shot-preview-stage" onClick={(event) => event.stopPropagation()}>
         <div className="shot-preview-head"><span><Film size={15} />{String(order).padStart(2, '0')} · {label}</span><small>本镜 {clipDuration.toFixed(1)} 秒</small><button type="button" onClick={() => { setOpen(false); setPlaying(false) }} aria-label="关闭预览"><X size={18} /></button></div>
         <div className="shot-preview-player" onClick={toggleClip}>
-          <video ref={modalVideoRef} src={src} playsInline preload="auto" onLoadedMetadata={(event) => { event.currentTarget.currentTime = start; setElapsed(0); event.currentTarget.play().then(() => setPlaying(true)).catch(() => setPlaying(false)) }} onTimeUpdate={(event) => {
-            const relative = Math.max(0, Math.min(clipDuration, event.currentTarget.currentTime - start))
+          <video ref={modalVideoRef} src={src} playsInline preload="auto" onLoadedMetadata={(event) => { event.currentTarget.currentTime = start; event.currentTarget.playbackRate = previewRate; setElapsed(0); event.currentTarget.play().then(() => setPlaying(true)).catch(() => setPlaying(false)) }} onTimeUpdate={(event) => {
+            const relative = Math.max(0, Math.min(clipDuration, (event.currentTarget.currentTime - start) / previewRate))
             setElapsed(relative)
             if (event.currentTarget.currentTime >= end) { event.currentTarget.pause(); event.currentTarget.currentTime = start; setElapsed(0); setPlaying(false) }
           }} onPause={() => setPlaying(false)} />
           {!playing && <button type="button" className="shot-preview-play" aria-label="播放当前分镜"><Play size={28} fill="currentColor" /></button>}
         </div>
-        <div className="shot-preview-controls"><button type="button" onClick={toggleClip}>{playing ? <Pause size={15} fill="currentColor" /> : <Play size={15} fill="currentColor" />}</button><strong>{formatClipTime(elapsed)} / {formatClipTime(clipDuration)}</strong><input aria-label="分镜播放进度" type="range" min="0" max={clipDuration} step="0.05" value={elapsed} onChange={(event) => { const next = Number(event.target.value); setElapsed(next); if (modalVideoRef.current) modalVideoRef.current.currentTime = start + next }} /></div>
+        <div className="shot-preview-controls"><button type="button" onClick={toggleClip}>{playing ? <Pause size={15} fill="currentColor" /> : <Play size={15} fill="currentColor" />}</button><strong>{formatClipTime(elapsed)} / {formatClipTime(clipDuration)}</strong><input aria-label="分镜播放进度" type="range" min="0" max={clipDuration} step="0.05" value={elapsed} onChange={(event) => { const next = Number(event.target.value); setElapsed(next); if (modalVideoRef.current) modalVideoRef.current.currentTime = start + next * previewRate }} /></div>
         <p>这里只播放当前分镜；关闭后可选择“重做本镜”。</p>
       </div>
     </div>}
