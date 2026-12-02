@@ -757,13 +757,14 @@ function GenerateStep({ brief, shots, updateShot, removeShot, addShot, retryShot
         const startAt = shots.slice(0, index).reduce((sum, item) => sum + item.duration, 0)
         const previewAt = Math.min(14.5, startAt * 15 / Math.max(1, shots.reduce((sum, item) => sum + item.duration, 0)))
         return <article key={shot.id} className="job-row">
-        <div className="job-thumbnail"><span>{shot.order}</span>{videoTask?.video_url && shot.status === 'review' ? <video src={`${videoTask.video_url}#t=${previewAt.toFixed(1)}`} muted playsInline preload="metadata" /> : <Film size={18} />}</div>
+        {videoTask?.video_url && shot.status === 'review'
+          ? <ShotClipPreview src={videoTask.video_url} start={previewAt} end={Math.min(15, previewAt + shot.duration * 15 / Math.max(1, shots.reduce((sum, item) => sum + item.duration, 0)))} label={shot.title} order={shot.order} />
+          : <div className="job-thumbnail"><span>{shot.order}</span><Film size={18} /></div>}
         <div className="job-copy"><strong>{shot.title}</strong><span>{shot.duration} 秒 · {shot.camera}</span><div className="shot-progress"><span style={{ width: `${shot.progress}%` }} /></div></div>
         <div className={`job-status ${shot.status}`}>
           {shot.status === 'review' ? <><Check size={15} />待复核</> : shot.status === 'generating' ? <><LoaderCircle className="spin" size={15} />生成中</> : shot.status === 'ready' ? '等待确认' : shot.status === 'retry' ? '需要重试' : '排队中'}
         </div>
         <div className="job-actions">
-          {videoTask?.video_url && shot.status === 'review' && <ShotClipPreview src={videoTask.video_url} start={previewAt} end={Math.min(15, previewAt + shot.duration * 15 / Math.max(1, shots.reduce((sum, item) => sum + item.duration, 0)))} label={shot.title} />}
           <button className="retry-button" disabled={shot.status !== 'review'} onClick={() => retryShot(shot.id)}><RefreshCw size={14} />重做本镜</button>
         </div>
       </article>})}
@@ -772,7 +773,7 @@ function GenerateStep({ brief, shots, updateShot, removeShot, addShot, retryShot
   </section>
 }
 
-function ShotClipPreview({ src, start, end, label }: { src: string; start: number; end: number; label: string }) {
+function ShotClipPreview({ src, start, end, label, order }: { src: string; start: number; end: number; label: string; order: number }) {
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const [playing, setPlaying] = useState(false)
   const toggle = () => {
@@ -786,12 +787,13 @@ function ShotClipPreview({ src, start, end, label }: { src: string; start: numbe
     player.currentTime = start
     player.play().then(() => setPlaying(true)).catch(() => setPlaying(false))
   }
-  return <div className={`shot-preview-control ${playing ? 'playing' : ''}`}>
-    <video ref={videoRef} src={src} muted playsInline preload="metadata" onTimeUpdate={(event) => {
+  return <div className={`job-thumbnail shot-preview-control ${playing ? 'playing' : ''}`}>
+    <span>{order}</span>
+    <video ref={videoRef} src={src} muted playsInline preload="auto" onLoadedMetadata={(event) => { event.currentTarget.currentTime = start }} onTimeUpdate={(event) => {
       if (event.currentTarget.currentTime >= end) { event.currentTarget.pause(); event.currentTarget.currentTime = start; setPlaying(false) }
     }} onEnded={() => setPlaying(false)} />
     <button type="button" onClick={toggle} aria-label={`${playing ? '暂停' : '播放'}${label}`} title={`${playing ? '暂停' : '试看'}本镜头`}>
-      {playing ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}{playing ? '暂停' : '试看'}
+      {playing ? <Pause size={15} fill="currentColor" /> : <Play size={15} fill="currentColor" />}
     </button>
   </div>
 }

@@ -14,12 +14,15 @@
 .job-list+.sound-plan{margin-top:22px;scroll-margin-top:76px}
 .music-wave svg{color:#cbb7ff}
 .primary-button:disabled{cursor:not-allowed;opacity:.5}
-.job-row{grid-template-columns:58px minmax(0,1fr) 90px 142px}
+.job-row{grid-template-columns:58px minmax(0,1fr) 90px 118px}
 .job-actions{display:flex;justify-content:flex-end;align-items:center;gap:7px}
-.shot-preview-control{position:relative}
-.shot-preview-control video{display:none}
-.shot-preview-control button,.retry-button{height:32px;border:1px solid #393545;background:#1b1921;color:#dcd7e8;border-radius:7px;padding:0 10px;display:inline-flex;align-items:center;gap:5px;font-size:9px}
-.shot-preview-control button:hover,.shot-preview-control.playing button{border-color:#8f6df0;color:#cbb7ff;background:#241d35}
+.shot-preview-control{position:relative;overflow:hidden;background:#111117}
+.shot-preview-control video{display:block;width:100%;height:100%;object-fit:cover}
+.shot-preview-control>span{z-index:3;text-shadow:0 1px 5px #000}
+.shot-preview-control::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(7,6,10,.08),rgba(7,6,10,.36));pointer-events:none}
+.shot-preview-control button{position:absolute;z-index:4;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:28px;height:28px;border:1px solid rgba(255,255,255,.5);border-radius:50%;background:rgba(17,14,24,.72);color:#fff;display:grid;place-items:center;padding:0;backdrop-filter:blur(5px)}
+.shot-preview-control button:hover,.shot-preview-control.playing button{background:#7951df;border-color:#d5c5ff}
+.retry-button{height:32px;white-space:nowrap;border:1px solid #393545;background:#1b1921;color:#dcd7e8;border-radius:7px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-size:9px}
 .sound-plan:focus{outline:1px solid #8e6cf0;outline-offset:4px}
 .shot-audio-list{display:grid;gap:8px;margin:14px 0}
 .shot-audio-row{display:grid;grid-template-columns:70px minmax(0,1.4fr) minmax(0,1fr);gap:10px;align-items:end;padding:11px;border:1px solid #302b39;border-radius:11px;background:#121117}

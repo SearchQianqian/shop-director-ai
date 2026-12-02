@@ -156,7 +156,7 @@ def mix_media(payload: MediaMixCreate) -> str:
         visual_filters.append(
             f"drawtext=fontfile={FONT_FILE}:textfile={segment_path}:fontcolor=white:fontsize=23:"
             f"x=(w-text_w)/2:y=h*0.18:box=1:boxcolor=black@0.45:boxborderw=10:"
-            f"enable='between(t,{start:.2f},{end:.2f})'"
+            f"enable='gte(t,{start:.2f})*lte(t,{end:.2f})'"
         )
     end_start = max(0.0, payload.duration_seconds - 3.8)
     if has_price:
