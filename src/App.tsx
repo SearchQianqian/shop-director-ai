@@ -774,28 +774,24 @@ function GenerateStep({ brief, shots, updateShot, removeShot, addShot, retryShot
 }
 
 function ShotClipPreview({ src, start, end, label, order }: { src: string; start: number; end: number; label: string; order: number }) {
-  const videoRef = useRef<HTMLVideoElement | null>(null)
-  const [playing, setPlaying] = useState(false)
-  const toggle = () => {
-    const player = videoRef.current
-    if (!player) return
-    if (playing) {
-      player.pause()
-      setPlaying(false)
-      return
-    }
-    player.currentTime = start
-    player.play().then(() => setPlaying(true)).catch(() => setPlaying(false))
-  }
-  return <div className={`job-thumbnail shot-preview-control ${playing ? 'playing' : ''}`}>
-    <span>{order}</span>
-    <video ref={videoRef} src={src} muted playsInline preload="auto" onLoadedMetadata={(event) => { event.currentTarget.currentTime = start }} onTimeUpdate={(event) => {
-      if (event.currentTarget.currentTime >= end) { event.currentTarget.pause(); event.currentTarget.currentTime = start; setPlaying(false) }
-    }} onEnded={() => setPlaying(false)} />
-    <button type="button" onClick={toggle} aria-label={`${playing ? '暂停' : '播放'}${label}`} title={`${playing ? '暂停' : '试看'}本镜头`}>
-      {playing ? <Pause size={15} fill="currentColor" /> : <Play size={15} fill="currentColor" />}
-    </button>
-  </div>
+  const modalVideoRef = useRef<HTMLVideoElement | null>(null)
+  const [open, setOpen] = useState(false)
+  return <>
+    <div className="job-thumbnail shot-preview-control">
+      <span>{order}</span>
+      <video src={`${src}#t=${start.toFixed(2)}`} muted playsInline preload="metadata" />
+      <button type="button" onClick={() => setOpen(true)} aria-label={`放大试看${label}`} title="放大试看本镜头"><Play size={15} fill="currentColor" /></button>
+    </div>
+    {open && <div className="shot-preview-modal" role="dialog" aria-modal="true" aria-label={`${label}镜头预览`} onClick={() => setOpen(false)}>
+      <div className="shot-preview-stage" onClick={(event) => event.stopPropagation()}>
+        <div className="shot-preview-head"><span><Film size={15} />{String(order).padStart(2, '0')} · {label}</span><small>{start.toFixed(1)}–{end.toFixed(1)} 秒</small><button type="button" onClick={() => setOpen(false)} aria-label="关闭预览"><X size={18} /></button></div>
+        <video ref={modalVideoRef} src={src} controls autoPlay playsInline preload="auto" onLoadedMetadata={(event) => { event.currentTarget.currentTime = start; event.currentTarget.play().catch(() => undefined) }} onTimeUpdate={(event) => {
+          if (event.currentTarget.currentTime >= end) { event.currentTarget.pause(); event.currentTarget.currentTime = start }
+        }} />
+        <p>这里只播放当前分镜；关闭后可选择“重做本镜”。</p>
+      </div>
+    </div>}
+  </>
 }
 
 function SoundDirector({ brief, shots, audioPlan, setAudioPlan, shotVoiceovers, setShotVoiceovers, audioTask, audioBusy, generateVoiceover, mixing, mixVoiceover, mixedVideoUrl, soundTemplates, selectedSoundId, setSelectedSoundId }: {

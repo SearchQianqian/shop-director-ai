@@ -156,18 +156,18 @@ def mix_media(payload: MediaMixCreate) -> str:
         visual_filters.append(
             f"drawtext=fontfile={FONT_FILE}:textfile={segment_path}:fontcolor=white:fontsize=23:"
             f"x=(w-text_w)/2:y=h*0.18:box=1:boxcolor=black@0.45:boxborderw=10:"
-            f"enable='gte(t,{start:.2f})*lte(t,{end:.2f})'"
+            f"enable='between(t\\,{start:.2f}\\,{end:.2f})'"
         )
     end_start = max(0.0, payload.duration_seconds - 3.8)
     if has_price:
         visual_filters.extend([
-            f"drawbox=x=22:y=h-178:w=250:h=62:color=0x7B4DFF@0.92:t=fill:enable='gte(t,{end_start:.2f})'",
-            f"drawtext=fontfile={FONT_FILE}:textfile={price_path}:fontcolor=white:fontsize=28:x=40:y=h-163:enable='gte(t,{end_start:.2f})'",
+            f"drawbox=x=22:y=h-178:w=250:h=62:color=0x7B4DFF@0.92:t=fill:enable='gte(t\\,{end_start:.2f})'",
+            f"drawtext=fontfile={FONT_FILE}:textfile={price_path}:fontcolor=white:fontsize=28:x=40:y=h-163:enable='gte(t\\,{end_start:.2f})'",
         ])
     if has_cta:
         visual_filters.append(
             f"drawtext=fontfile={FONT_FILE}:textfile={cta_path}:fontcolor=white:fontsize=19:"
-            f"x=30:y=h-98:box=1:boxcolor=black@0.58:boxborderw=12:enable='gte(t,{end_start:.2f})'"
+            f"x=30:y=h-98:box=1:boxcolor=black@0.58:boxborderw=12:enable='gte(t\\,{end_start:.2f})'"
         )
     video_filter = ",".join(visual_filters) if visual_filters else "null"
 
@@ -175,11 +175,11 @@ def mix_media(payload: MediaMixCreate) -> str:
         _download(payload.music_url, music_path)
         fade_out_at = max(0.0, payload.duration_seconds - 1.2)
         filter_graph = (
-            f"[1:a]volume=1.0,apad=pad_dur=120[voice];"
+            f"[1:a]volume=1.0,apad=pad_dur=120,asplit=2[voice_main][voice_sidechain];"
             f"[2:a]aloop=loop=-1:size=529200,volume={payload.music_volume},"
             f"afade=t=in:st=0:d=0.8,afade=t=out:st={fade_out_at:.2f}:d=1.2[music];"
-            "[music][voice]sidechaincompress=threshold=0.035:ratio=8:attack=25:release=420[ducked];"
-            "[voice][ducked]amix=inputs=2:duration=longest:dropout_transition=2[a];"
+            "[music][voice_sidechain]sidechaincompress=threshold=0.035:ratio=8:attack=25:release=420[ducked];"
+            "[voice_main][ducked]amix=inputs=2:duration=longest:dropout_transition=2[a];"
             f"[0:v]{video_filter}[v]"
         )
         command = ["ffmpeg", "-y", "-i", str(video_path), "-i", str(voice_path), "-i", str(music_path),
@@ -197,7 +197,7 @@ def mix_media(payload: MediaMixCreate) -> str:
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as exc:
         detail = getattr(exc, "stderr", b"")
         if isinstance(detail, bytes):
-            detail = detail.decode("utf-8", errors="ignore")[-800:]
+            detail = detail.decode("utf-8", errors="ignore")[-2400:]
         raise MediaMixError(f"FFmpeg mix failed: {detail}") from exc
     finally:
         for temporary in (video_path, voice_path, music_path, subtitle_path, brand_path, price_path, cta_path):
