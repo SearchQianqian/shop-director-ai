@@ -150,7 +150,6 @@ function LoginScreen({ onAuthenticated }: { onAuthenticated: (token: string) => 
         <span className="login-kicker">AI VIDEO WORKSPACE</span>
         <h1>让一个好想法，<br />成为一支好视频。</h1>
       </div>
-      <div className="login-proof"><ShieldCheck size={17} /><span>生成服务密钥只保存在服务端，不会写入浏览器或公开仓库。</span></div>
     </section>
     <section className="login-panel">
       <form className="login-card" onSubmit={submit}>
@@ -164,7 +163,6 @@ function LoginScreen({ onAuthenticated }: { onAuthenticated: (token: string) => 
           <div className="auth-pending"><ShieldCheck size={20} /><strong>付费能力尚未开放</strong><p>当前版本没有配置生成服务，因此不会产生费用。服务端鉴权部署后，这里将启用你的专属账号。</p></div>
           <button type="button" className="login-submit" onClick={() => onAuthenticated('local-demo')}>进入安全演示模式<ArrowRight size={16} /></button>
         </>}
-        <p className="login-footnote">登录即表示你理解：生成任务将在确认预算后才会启动。</p>
       </form>
     </section>
   </main>
