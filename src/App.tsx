@@ -7,7 +7,7 @@ import {
   FileCheck2, Link2, RefreshCcw, Route, ScanSearch, Settings2,
   ShieldAlert, ShieldCheck, SlidersHorizontal, Target,
 } from 'lucide-react'
-import { buildConcepts, initialBrief } from './data'
+import { buildConcepts, demoBrief, initialBrief } from './data'
 import { backendEnabled, createAgentRun, createMediaMix, createVideoTask, createVoiceover, getSoundTemplates, getVideoTask } from './api'
 import type { AudioTaskResponse, SoundTemplate, VideoTaskResponse } from './api'
 import type { AudioPlan, Brief, Concept, GenerationMethod, Shot, Stage } from './types'
@@ -619,6 +619,13 @@ function BriefStep({ brief, setBrief, assets, setAssets, handleAssets, videoSett
         <div className="quick-settings"><span>{videoSettings.aspectRatio}</span><span>{videoSettings.targetDuration === '自动' ? '自动时长' : videoSettings.targetDuration}</span><span>智能生成</span></div>
         <button className="agent-create-button" onClick={onLaunch} disabled={!briefReady || launching}>{launching ? <><LoaderCircle className="spin" size={16} />正在创建任务</> : <><Sparkles size={16} />开始制作</>}</button>
       </div>
+    </div>
+
+    <div className="prompt-suggestions">
+      <span>试试</span>
+      <button onClick={() => setBrief(demoBrief)}>咖啡新品到店推广</button>
+      <button onClick={() => field('goal', '根据我上传的商品图，制作一支突出质感与核心卖点的20秒竖屏带货视频。')}>商品卖点展示</button>
+      <button onClick={() => field('goal', '制作一支节奏明快的门店活动视频，准确展示优惠信息并引导顾客到店。')}>门店活动引流</button>
     </div>
 
     <details className="brief-details">
