@@ -6,7 +6,8 @@ def test_price_and_cta_choose_conversion_strategy() -> None:
     plan = create_plan(BriefInput(product="桂花拿铁", goal="推广新品", price="19.9元", cta="本周到店"), 1)
     assert plan.strategy_id == "conversion"
     assert len(plan.shots) == 5
-    assert plan.shots[-1].generation_method == "确定性合成"
+    assert plan.shots[-1].generation_method == "图生视频"
+    assert "推进" in plan.shots[-1].camera
     assert "19.9元" in plan.shots[-1].overlay
 
 

@@ -17,7 +17,8 @@ def estimate_shot_cost(shot: ShotPlan) -> float:
 
 DIRECTOR_SYSTEM_PROMPT = (
     "你是小店短视频导演。只输出JSON。把经营目标转成可信、低成本的5镜头方案；"
-    "每镜4-15秒且总时长20-30秒；价格/优惠/品牌事实只能来自输入；精确文字放overlay；优先真实素材。"
+    "每镜4-15秒且总时长20-30秒；价格/优惠/品牌事实只能来自输入；精确文字放overlay；优先真实素材；"
+    "第5镜必须保持可见的推进、侧移或环绕运动，不能使用静态定格结尾。"
 )
 
 
@@ -42,6 +43,14 @@ def normalize_plan(plan: PlanResponse, provider: str) -> PlanResponse:
     ]
     if len(normalized_shots) != 5:
         raise RuntimeError("Director model must return exactly five shots")
+    final = normalized_shots[-1]
+    normalized_shots[-1] = final.model_copy(update={
+        "title": "动态收尾" if "收尾" in final.title else final.title,
+        "camera": "低机位缓慢推进，轻微侧移后自然停住",
+        "generation_method": "图生视频" if final.generation_method == "确定性合成" else final.generation_method,
+        "risk_level": "中",
+        "risk_note": "保持主体稳定，收尾继续运动但避免快速旋转",
+    })
     cost = round(sum(estimate_shot_cost(shot) for shot in normalized_shots), 2)
     return plan.model_copy(update={"shots": normalized_shots, "estimated_cost": cost,
                                    "planner_provider": provider})
@@ -88,11 +97,11 @@ def create_mock_plan(brief: BriefInput, asset_count: int, provider: str = "mock"
                  purpose="让卖点落到真实使用体验", evidence=f"{audience}使用{product}", source=source(2, "人物使用场景"),
                  generation_method="真实素材运镜" if asset_count > 2 else "文生视频", risk_level="中",
                  risk_note="人物动作保持简单，避免手部错误"),
-        ShotPlan(id="s5", order=5, title="行动收尾", duration=3,
-                 scene=f"商品定格并引导顾客{action}。", camera="静态产品特写",
-                 overlay="｜".join(item for item in [brief.price, action] if item), purpose="准确传递价格与行动路径",
+        ShotPlan(id="s5", order=5, title="动态收尾", duration=3,
+                 scene=f"镜头沿{product}缓慢推进并轻微侧移，自然引导顾客{action}。", camera="低机位缓慢推进，轻微侧移后自然停住",
+                 overlay="｜".join(item for item in [brief.price, action] if item), purpose="用动态镜头强化记忆并引导行动",
                  evidence="；".join(item for item in [brief.price, action] if item), source=source(0, "商品主图"),
-                 generation_method="确定性合成", risk_level="低", risk_note="文字由合成层叠加，不让视频模型生成"),
+                 generation_method="图生视频", risk_level="中", risk_note="保持主体稳定，收尾继续运动但避免快速旋转"),
     ]
     cost = round(sum(estimate_shot_cost(shot) for shot in shots), 2)
     audio_plan = AudioPlan(

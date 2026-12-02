@@ -35,10 +35,13 @@ const estimateShotCost = (shot: Pick<Shot, 'duration' | 'generationMethod'>) =>
 const estimateProductionCost = (duration: number) => Math.min(15, Math.max(4, duration || 4)) * generationRates['文生视频']
 
 const defaultShotNarration = (shot: Shot, brief: Brief) => {
-  if (shot.generationMethod === '确定性合成') return [brief.price, brief.cta].filter(Boolean).join('，') || '现在就来体验。'
-  if (shot.order === 1) return `${brief.brand || '这家小店'}，带来${brief.product || '本期新品'}。`
-  if (shot.title.includes('卖点') || shot.title.includes('核心')) return `${brief.sellingPoint || shot.evidence || '好产品值得被认真看见'}。`
-  return shot.overlay || shot.purpose
+  const brand = brief.brand || '这家小店'
+  const product = brief.product || '本期新品'
+  if (shot.order === 1) return `来到${brand}，今天认识一下全新${product}。`
+  if (shot.order === 2) return `${product}正式登场，从外观到细节都值得认真看看。`
+  if (shot.title.includes('卖点') || shot.title.includes('核心')) return `${brief.sellingPoint || shot.evidence || '用真实细节，把产品的好清楚呈现出来'}。`
+  if (shot.order === 4) return `真实体验之后，更能感受到${product}带来的不同。`
+  return [brief.price ? `现在${brief.price}` : '', brief.cta || `欢迎到${brand}亲自体验`].filter(Boolean).join('，') + '。'
 }
 
 const buildShots = (brief: Brief, concept: Concept, assetCount: number): Shot[] => {
@@ -48,7 +51,7 @@ const buildShots = (brief: Brief, concept: Concept, assetCount: number): Shot[] 
     { id:'s2', order:2, title:'商品登场', duration:4, scene:`展示${brief.product || '商品'}的整体外观和使用环境。`, camera:'中景跟随，慢速前移', overlay:'', purpose:'让顾客清楚看见真实商品', evidence:`商品主体：${brief.product}`, source:source(0,'商品正面图'), generationMethod:'图生视频', riskLevel:assetCount ? '中' : '高', riskNote:assetCount ? '重点检查包装与Logo一致性' : '缺少商品参考图，禁止直接生成', status:'ready', progress:0, retryCount:0 },
     { id:'s3', order:3, title:'核心卖点', duration:5, scene:concept.beats[1], camera:'微距特写，轻微慢动作', overlay:concept.evidence, purpose:'把核心卖点转化为视觉证据', evidence:concept.evidence, source:source(1,'商品细节或制作过程'), generationMethod:'图生视频', riskLevel:assetCount > 1 ? '中' : '高', riskNote:assetCount > 1 ? '复核材质、液体和细节真实性' : '卖点缺乏对应素材，建议补充', status:'ready', progress:0, retryCount:0 },
     { id:'s4', order:4, title:'使用体验', duration:3, scene:`目标顾客自然体验${brief.product || '商品'}，呈现真实反馈。`, camera:'侧面近景，轻微环绕', overlay:'', purpose:'让卖点落到真实使用体验', evidence:`${brief.audience || '顾客'}使用${brief.product}`, source:source(2,'人物使用场景'), generationMethod:assetCount > 2 ? '真实素材运镜' : '文生视频', riskLevel:'中', riskNote:'人物动作保持简单，避免手部错误', status:'ready', progress:0, retryCount:0 },
-    { id:'s5', order:5, title:'行动收尾', duration:3, scene:concept.beats[2], camera:'静态产品特写', overlay:[brief.price,brief.cta].filter(Boolean).join('｜'), purpose:'准确传递价格与行动路径', evidence:[brief.price,brief.cta].filter(Boolean).join('；'), source:source(0,'商品主图'), generationMethod:'确定性合成', riskLevel:'低', riskNote:'文字由合成层叠加，不让模型生成', status:'ready', progress:0, retryCount:0 },
+    { id:'s5', order:5, title:'动态收尾', duration:3, scene:`镜头沿${brief.product || '商品'}缓慢推进并轻微侧移，以自然动作完成收尾。`, camera:'低机位缓慢推进，轻微侧移后自然停住', overlay:[brief.price,brief.cta].filter(Boolean).join('｜'), purpose:'用动态产品镜头完成记忆强化与行动引导', evidence:[brief.price,brief.cta].filter(Boolean).join('；'), source:source(0,'商品主图'), generationMethod:'图生视频', riskLevel:'中', riskNote:'保持主体稳定，收尾继续运动但避免快速旋转', status:'ready', progress:0, retryCount:0 },
   ]
 }
 
@@ -508,7 +511,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
         {stage === 'brief' && <BriefStep brief={brief} setBrief={setBrief} assets={assets} setAssets={setAssets} handleAssets={handleAssets} videoSettings={videoSettings} onLaunch={runAgent} briefReady={briefReady} launching={agentLaunching} />}
         {stage === 'concept' && <ConceptStep brief={brief} concepts={conceptOptions} selected={selectedConcept} onSelect={(concept) => { setSelectedConceptId(concept.id); setShots([]) }} onRefresh={() => { setSelectedConceptId('emotion'); setShots([]); notify('已根据当前商品信息更新三套方向') }} />}
         {stage === 'storyboard' && <StoryboardStep shots={shots} updateShot={updateShot} removeShot={removeShot} addShot={addShot} totalDuration={totalDuration} plannerProvider={plannerProvider} />}
-        {stage === 'generate' && <GenerateStep brief={brief} shots={shots} updateShot={updateShot} removeShot={removeShot} addShot={addShot} retryShot={retryShot} completion={completion} concept={selectedConcept} onEditConcept={() => goTo('concept')} onEditStoryboard={() => goTo('storyboard')} backendConnected={backendConnected} plannerProvider={plannerProvider} plannerRationale={plannerRationale} videoTask={videoTask} videoError={videoError} audioPlan={audioPlan} setAudioPlan={setAudioPlan} shotVoiceovers={shotVoiceovers} setShotVoiceovers={setShotVoiceovers} audioTask={audioTask} audioBusy={audioBusy} generateVoiceover={generateVoiceover} mixing={mixing} mixVoiceover={mixVoiceover} mixedVideoUrl={mixedVideoUrl} soundTemplates={soundTemplates} selectedSoundId={selectedSoundId} setSelectedSoundId={setSelectedSoundId} />}
+        {stage === 'generate' && <GenerateStep brief={brief} shots={shots} updateShot={updateShot} removeShot={removeShot} addShot={addShot} retryShot={retryShot} completion={completion} concept={selectedConcept} onEditConcept={() => goTo('concept')} onEditStoryboard={() => goTo('storyboard')} backendConnected={backendConnected} plannerProvider={plannerProvider} plannerRationale={plannerRationale} videoTask={videoTask} videoError={videoError} audioPlan={audioPlan} setAudioPlan={setAudioPlan} shotVoiceovers={shotVoiceovers} setShotVoiceovers={setShotVoiceovers} audioTask={audioTask} shotAudioTasks={shotAudioTasks} audioBusy={audioBusy} generateVoiceover={generateVoiceover} mixing={mixing} mixVoiceover={mixVoiceover} mixedVideoUrl={mixedVideoUrl} soundTemplates={soundTemplates} selectedSoundId={selectedSoundId} setSelectedSoundId={setSelectedSoundId} />}
         {stage === 'export' && <ExportStep brief={brief} shots={shots} totalDuration={totalDuration} notify={notify} videoSettings={videoSettings} videoUrl={mixedVideoUrl} />}
       </main>
 
@@ -699,12 +702,12 @@ function StoryboardStep({ shots, updateShot, removeShot, addShot, totalDuration,
   </section>
 }
 
-function GenerateStep({ brief, shots, updateShot, removeShot, addShot, retryShot, completion, concept, onEditConcept, onEditStoryboard, backendConnected, plannerProvider, plannerRationale, videoTask, videoError, audioPlan, setAudioPlan, shotVoiceovers, setShotVoiceovers, audioTask, audioBusy, generateVoiceover, mixing, mixVoiceover, mixedVideoUrl, soundTemplates, selectedSoundId, setSelectedSoundId }: {
+function GenerateStep({ brief, shots, updateShot, removeShot, addShot, retryShot, completion, concept, onEditConcept, onEditStoryboard, backendConnected, plannerProvider, plannerRationale, videoTask, videoError, audioPlan, setAudioPlan, shotVoiceovers, setShotVoiceovers, audioTask, shotAudioTasks, audioBusy, generateVoiceover, mixing, mixVoiceover, mixedVideoUrl, soundTemplates, selectedSoundId, setSelectedSoundId }: {
   brief: Brief; shots: Shot[]; updateShot: (id: string, patch: Partial<Shot>) => void; removeShot: (id: string) => void; addShot: () => void;
   retryShot: (id: string) => void; completion: number; concept: Concept;
   onEditConcept: () => void; onEditStoryboard: () => void; backendConnected: boolean; plannerProvider: string;
   plannerRationale: string; videoTask: VideoTaskResponse | null; videoError: string;
-  audioPlan: AudioPlan; setAudioPlan: (value: AudioPlan) => void; audioTask: AudioTaskResponse | null; audioBusy: boolean;
+  audioPlan: AudioPlan; setAudioPlan: (value: AudioPlan) => void; audioTask: AudioTaskResponse | null; shotAudioTasks: Record<string, AudioTaskResponse>; audioBusy: boolean;
   shotVoiceovers: Record<string, string>; setShotVoiceovers: React.Dispatch<React.SetStateAction<Record<string, string>>>;
   generateVoiceover: () => void; mixing: boolean; mixVoiceover: () => void; mixedVideoUrl: string;
   soundTemplates: SoundTemplate[]; selectedSoundId: string; setSelectedSoundId: (value: string) => void
@@ -775,7 +778,7 @@ function GenerateStep({ brief, shots, updateShot, removeShot, addShot, retryShot
         </div>
       </article>})}
     </div>
-    {videoTask?.status === 'succeeded' && <SoundDirector brief={brief} shots={shots} audioPlan={audioPlan} setAudioPlan={setAudioPlan} shotVoiceovers={shotVoiceovers} setShotVoiceovers={setShotVoiceovers} audioTask={audioTask} audioBusy={audioBusy} generateVoiceover={generateVoiceover} mixing={mixing} mixVoiceover={mixVoiceover} mixedVideoUrl={mixedVideoUrl} soundTemplates={soundTemplates} selectedSoundId={selectedSoundId} setSelectedSoundId={setSelectedSoundId} />}
+    {videoTask?.status === 'succeeded' && <SoundDirector brief={brief} shots={shots} audioPlan={audioPlan} setAudioPlan={setAudioPlan} shotVoiceovers={shotVoiceovers} setShotVoiceovers={setShotVoiceovers} audioTask={audioTask} shotAudioTasks={shotAudioTasks} audioBusy={audioBusy} generateVoiceover={generateVoiceover} mixing={mixing} mixVoiceover={mixVoiceover} mixedVideoUrl={mixedVideoUrl} soundTemplates={soundTemplates} selectedSoundId={selectedSoundId} setSelectedSoundId={setSelectedSoundId} />}
   </section>
 }
 
@@ -819,17 +822,32 @@ function ShotClipPreview({ src, start, end, duration, label, order }: { src: str
   </>
 }
 
-function SoundDirector({ brief, shots, audioPlan, setAudioPlan, shotVoiceovers, setShotVoiceovers, audioTask, audioBusy, generateVoiceover, mixing, mixVoiceover, mixedVideoUrl, soundTemplates, selectedSoundId, setSelectedSoundId }: {
+function SoundDirector({ brief, shots, audioPlan, setAudioPlan, shotVoiceovers, setShotVoiceovers, audioTask, shotAudioTasks, audioBusy, generateVoiceover, mixing, mixVoiceover, mixedVideoUrl, soundTemplates, selectedSoundId, setSelectedSoundId }: {
   brief: Brief; shots: Shot[]; audioPlan: AudioPlan; setAudioPlan: (value: AudioPlan) => void;
-  shotVoiceovers: Record<string, string>; setShotVoiceovers: React.Dispatch<React.SetStateAction<Record<string, string>>>; audioTask: AudioTaskResponse | null; audioBusy: boolean;
+  shotVoiceovers: Record<string, string>; setShotVoiceovers: React.Dispatch<React.SetStateAction<Record<string, string>>>; audioTask: AudioTaskResponse | null; shotAudioTasks: Record<string, AudioTaskResponse>; audioBusy: boolean;
   generateVoiceover: () => void; mixing: boolean; mixVoiceover: () => void; mixedVideoUrl: string;
   soundTemplates: SoundTemplate[]; selectedSoundId: string; setSelectedSoundId: (value: string) => void
 }) {
   const [playingSoundId, setPlayingSoundId] = useState('')
   const [voicePlaying, setVoicePlaying] = useState(false)
-  const [voiceProgress, setVoiceProgress] = useState(0)
-  const voicePlayerRef = useRef<HTMLAudioElement | null>(null)
+  const [playingVoiceId, setPlayingVoiceId] = useState('')
+  const [timelineElapsed, setTimelineElapsed] = useState(0)
+  const voicePlayers = useRef<Record<string, HTMLAudioElement | null>>({})
+  const timelineTimers = useRef<number[]>([])
+  const timelineInterval = useRef<number | null>(null)
+  const timelineStartedAt = useRef(0)
+  const timelineDuration = shots.reduce((sum, shot) => sum + shot.duration, 0)
   const narrationText = shots.map((shot) => shotVoiceovers[shot.id]?.trim()).filter(Boolean).join(' ')
+  const stopAllVoices = () => {
+    Object.values(voicePlayers.current).forEach((player) => { if (player) { player.pause(); player.currentTime = 0 } })
+    timelineTimers.current.forEach(window.clearTimeout)
+    timelineTimers.current = []
+    if (timelineInterval.current !== null) window.clearInterval(timelineInterval.current)
+    timelineInterval.current = null
+    setVoicePlaying(false)
+    setPlayingVoiceId('')
+    setTimelineElapsed(0)
+  }
   const toggleMusic = (template: SoundTemplate) => {
     const players = Array.from(document.querySelectorAll<HTMLAudioElement>('.music-template-list audio'))
     const player = document.getElementById(`music-${template.id}`) as HTMLAudioElement | null
@@ -843,21 +861,47 @@ function SoundDirector({ brief, shots, audioPlan, setAudioPlan, shotVoiceovers, 
     setSelectedSoundId(template.id)
     player.play().then(() => setPlayingSoundId(template.id)).catch(() => setPlayingSoundId(''))
   }
-  const toggleVoice = () => {
-    const player = voicePlayerRef.current
+  const toggleShotVoice = (shotId: string) => {
+    const player = voicePlayers.current[shotId]
     if (!player) return
-    if (!player.paused) { player.pause(); setVoicePlaying(false); return }
-    player.play().then(() => setVoicePlaying(true)).catch(() => setVoicePlaying(false))
+    if (playingVoiceId === shotId && !player.paused) { player.pause(); setPlayingVoiceId(''); return }
+    stopAllVoices()
+    player.play().then(() => setPlayingVoiceId(shotId)).catch(() => setPlayingVoiceId(''))
   }
+  const toggleTimelineVoice = () => {
+    if (voicePlaying) { stopAllVoices(); return }
+    stopAllVoices()
+    setVoicePlaying(true)
+    timelineStartedAt.current = performance.now()
+    let cursor = 0
+    shots.forEach((shot) => {
+      const player = voicePlayers.current[shot.id]
+      if (player && shotAudioTasks[shot.id]) {
+        timelineTimers.current.push(window.setTimeout(() => {
+          player.currentTime = 0
+          player.play().catch(() => undefined)
+        }, cursor * 1000))
+        timelineTimers.current.push(window.setTimeout(() => { player.pause(); player.currentTime = 0 }, (cursor + shot.duration) * 1000))
+      }
+      cursor += shot.duration
+    })
+    timelineInterval.current = window.setInterval(() => {
+      const elapsed = Math.min(timelineDuration, (performance.now() - timelineStartedAt.current) / 1000)
+      setTimelineElapsed(elapsed)
+      if (elapsed >= timelineDuration) stopAllVoices()
+    }, 100)
+  }
+  useEffect(() => () => stopAllVoices(), [])
   return <section className="sound-plan" id="sound-director" tabIndex={-1}>
     <div className="sound-plan-head"><span><Layers3 size={15} />分镜声音与包装</span><small>逐镜编辑 · 按时间线写入成片</small></div>
     <div className="shot-audio-list">
       {shots.map((shot, index) => {
         const start = shots.slice(0, index).reduce((sum, item) => sum + item.duration, 0)
+        const task = shotAudioTasks[shot.id]
         return <article className="shot-audio-row" key={shot.id}>
           <span className="shot-audio-time">{String(shot.order).padStart(2, '0')}<small>{start}–{start + shot.duration}s</small></span>
           <label><span>{shot.title} · 旁白</span><input value={shotVoiceovers[shot.id] || ''} placeholder="本镜头不需要旁白" onChange={(event) => setShotVoiceovers((current) => ({ ...current, [shot.id]: event.target.value }))} /></label>
-          <label><span>画面文字</span><input value="暂不添加" readOnly /></label>
+          <div className="shot-voice-action"><span>{task ? `${(task.duration_ms / 1000).toFixed(1)} 秒` : '生成后可试听'}</span><button type="button" disabled={!task} onClick={() => toggleShotVoice(shot.id)}>{playingVoiceId === shot.id ? <Pause size={13} fill="currentColor" /> : <Play size={13} fill="currentColor" />}{playingVoiceId === shot.id ? '暂停' : '试听本镜'}</button>{task && <audio ref={(element) => { voicePlayers.current[shot.id] = element }} src={task.audio_url} preload="metadata" onEnded={() => setPlayingVoiceId('')} />}</div>
         </article>
       })}
     </div>
@@ -879,7 +923,7 @@ function SoundDirector({ brief, shots, audioPlan, setAudioPlan, shotVoiceovers, 
       <div><strong>MiniMax Speech 02 Turbo</strong><span>{shots.filter((shot) => shotVoiceovers[shot.id]?.trim()).length} 个镜头有旁白 · 预计约 ¥{(narrationText.length * .00006 * 7.2).toFixed(3)}</span></div>
       <button onClick={generateVoiceover} disabled={!narrationText || audioBusy}>{audioBusy ? <><LoaderCircle className="spin" size={14} />生成旁白中</> : <><Sparkles size={14} />生成分镜旁白</>}</button>
     </div>
-    {audioTask?.audio_url && <div className="audio-result custom-audio-result"><div><span>分镜旁白试听</span><small>{audioTask.model} · {(audioTask.duration_ms / 1000).toFixed(1)} 秒</small></div><div className="voice-preview"><button type="button" onClick={toggleVoice}>{voicePlaying ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}{voicePlaying ? '暂停' : '试听'}</button><span><i style={{ width: `${voiceProgress}%` }} /></span><audio ref={voicePlayerRef} src={audioTask.audio_url} preload="metadata" onTimeUpdate={(event) => setVoiceProgress(event.currentTarget.duration ? event.currentTarget.currentTime / event.currentTarget.duration * 100 : 0)} onEnded={() => { setVoicePlaying(false); setVoiceProgress(0) }} /></div><button onClick={mixVoiceover} disabled={mixing || Boolean(mixedVideoUrl)}>{mixedVideoUrl ? <><Check size={14} />成片包装完成</> : mixing ? <><LoaderCircle className="spin" size={14} />包装成片中</> : <><Layers3 size={14} />按分镜包装成片</>}</button></div>}
+    {audioTask?.audio_url && <div className="audio-result custom-audio-result"><div><span>连续试听全部旁白</span><small>{Object.keys(shotAudioTasks).length} 段 · 按 {timelineDuration} 秒镜头时间线播放</small></div><div className="voice-preview"><button type="button" onClick={toggleTimelineVoice}>{voicePlaying ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}{voicePlaying ? '暂停全部' : '连续试听'}</button><span><i style={{ width: `${timelineDuration ? timelineElapsed / timelineDuration * 100 : 0}%` }} /></span></div><button onClick={mixVoiceover} disabled={mixing || Boolean(mixedVideoUrl)}>{mixedVideoUrl ? <><Check size={14} />成片包装完成</> : mixing ? <><LoaderCircle className="spin" size={14} />包装成片中</> : <><Layers3 size={14} />按分镜包装成片</>}</button></div>}
     <div className="auto-packaging"><span><Check size={13} />逐镜旁白</span><span><Check size={13} />镜头起点对齐</span><span><Check size={13} />超时自动截断</span><span><Check size={13} />背景音乐闪避</span></div>
     <p className="sound-roadmap">当前版本暂不添加字幕与画面文案；每段旁白会在对应镜头切换后开始，并在镜头结束时停止。</p>
   </section>

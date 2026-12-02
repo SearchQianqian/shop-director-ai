@@ -137,7 +137,8 @@ def mix_media(payload: MediaMixCreate) -> str:
     extension_seconds = max(0.0, payload.duration_seconds - payload.source_duration_seconds)
     visual_filters: list[str] = []
     if extension_seconds:
-        visual_filters.append(f"tpad=stop_mode=clone:stop_duration={extension_seconds:.2f}")
+        speed_ratio = payload.duration_seconds / payload.source_duration_seconds
+        visual_filters.append(f"setpts={speed_ratio:.6f}*PTS")
     video_filter = ",".join(visual_filters) if visual_filters else "null"
 
     inputs = ["ffmpeg", "-y", "-i", str(video_path)]
