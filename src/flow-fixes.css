@@ -1,0 +1,16 @@
+.login-input input{min-width:0;flex:1}
+.login-input input:-webkit-autofill,
+.login-input input:-webkit-autofill:hover,
+.login-input input:-webkit-autofill:focus{
+  -webkit-text-fill-color:#f3f1f7;
+  -webkit-box-shadow:0 0 0 1000px #19191f inset;
+  caret-color:#f3f1f7;
+  transition:background-color 9999s ease-out;
+}
+
+.job-thumbnail{overflow:hidden}
+.job-thumbnail video{width:100%;height:100%;object-fit:cover;display:block}
+.job-thumbnail video+svg{display:none}
+.job-list+.sound-plan{margin-top:22px;scroll-margin-top:76px}
+.music-wave svg{color:#cbb7ff}
+.primary-button:disabled{cursor:not-allowed;opacity:.5}

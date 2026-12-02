@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft, ArrowRight, Check, ChevronDown, CircleDollarSign, Clock3,
   Download, Film, ImagePlus, LoaderCircle, Menu, MoreHorizontal, Pencil,
-  Play, Plus, RefreshCw, Save, Sparkles, Trash2, Upload, X,
+  Pause, Play, Plus, RefreshCw, Save, Sparkles, Trash2, Upload, X,
   Bell, Eye, EyeOff, History, Layers3, LockKeyhole, LogOut, Mail,
   FileCheck2, Link2, RefreshCcw, Route, ScanSearch, Settings2,
   ShieldAlert, ShieldCheck, SlidersHorizontal, Target,
@@ -13,6 +13,7 @@ import type { AudioTaskResponse, SoundTemplate, VideoTaskResponse } from './api'
 import type { AudioPlan, Brief, Concept, GenerationMethod, Shot, Stage } from './types'
 import type { VideoSettings } from './types'
 import './sound.css'
+import './flow-fixes.css'
 
 const stages: { id: Stage; label: string; helper: string }[] = [
   { id: 'brief', label: '说清想法', helper: '商品与目标' },
@@ -31,6 +32,7 @@ const generationRates: Record<GenerationMethod, number> = {
 }
 const estimateShotCost = (shot: Pick<Shot, 'duration' | 'generationMethod'>) =>
   (shot.generationMethod === '确定性合成' ? shot.duration : Math.max(4, shot.duration)) * generationRates[shot.generationMethod]
+const estimateProductionCost = (duration: number) => Math.min(15, Math.max(4, duration || 4)) * generationRates['文生视频']
 
 const buildShots = (brief: Brief, concept: Concept, assetCount: number): Shot[] => {
   const source = (index: number, fallback: string) => assetCount > index ? `已上传素材 ${String(index + 1).padStart(2, '0')}` : `待上传：${fallback}`
@@ -41,6 +43,22 @@ const buildShots = (brief: Brief, concept: Concept, assetCount: number): Shot[] 
     { id:'s4', order:4, title:'使用体验', duration:3, scene:`目标顾客自然体验${brief.product || '商品'}，呈现真实反馈。`, camera:'侧面近景，轻微环绕', overlay:'', purpose:'让卖点落到真实使用体验', evidence:`${brief.audience || '顾客'}使用${brief.product}`, source:source(2,'人物使用场景'), generationMethod:assetCount > 2 ? '真实素材运镜' : '文生视频', riskLevel:'中', riskNote:'人物动作保持简单，避免手部错误', status:'ready', progress:0, retryCount:0 },
     { id:'s5', order:5, title:'行动收尾', duration:3, scene:concept.beats[2], camera:'静态产品特写', overlay:[brief.price,brief.cta].filter(Boolean).join('｜'), purpose:'准确传递价格与行动路径', evidence:[brief.price,brief.cta].filter(Boolean).join('；'), source:source(0,'商品主图'), generationMethod:'确定性合成', riskLevel:'低', riskNote:'文字由合成层叠加，不让模型生成', status:'ready', progress:0, retryCount:0 },
   ]
+}
+
+const fitShotsToDuration = (shots: Shot[], limit = 15): Shot[] => {
+  const total = shots.reduce((sum, shot) => sum + shot.duration, 0)
+  if (!shots.length || total <= limit) return shots
+  const durations = shots.map(() => 2)
+  let remaining = Math.max(0, limit - durations.reduce((sum, item) => sum + item, 0))
+  const priority = shots.map((shot, index) => ({ index, weight: shot.duration / total }))
+    .sort((a, b) => b.weight - a.weight)
+  let cursor = 0
+  while (remaining > 0) {
+    durations[priority[cursor % priority.length].index] += 1
+    cursor += 1
+    remaining -= 1
+  }
+  return shots.map((shot, index) => ({ ...shot, duration: durations[index] }))
 }
 
 function App() {
@@ -146,7 +164,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
   const timers = useRef<number[]>([])
 
   const totalDuration = useMemo(() => shots.reduce((sum, shot) => sum + shot.duration, 0), [shots])
-  const estimatedCost = useMemo(() => Number(shots.reduce((sum, shot) => sum + estimateShotCost(shot), 0).toFixed(2)), [shots])
+  const estimatedCost = useMemo(() => Number(estimateProductionCost(totalDuration).toFixed(2)), [totalDuration])
   const completion = useMemo(() => shots.filter((shot) => shot.status === 'review').length, [shots])
   const hasBrief = Boolean(brief.product.trim() || brief.goal.trim() || assets.length)
   const briefReady = Boolean(brief.goal.trim() || assets.length)
@@ -177,7 +195,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
       notify('先描述创作目标或上传商品素材')
       return
     }
-    if (['storyboard', 'generate', 'export'].includes(target) && shots.length === 0) setShots(buildShots(brief, selectedConcept, assets.length))
+    if (['storyboard', 'generate', 'export'].includes(target) && shots.length === 0) setShots(fitShotsToDuration(buildShots(brief, selectedConcept, assets.length)))
     setStage(target)
     setMobileNav(false)
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -189,7 +207,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
       notify('请先描述创作目标或上传商品素材')
       return
     }
-    if (stage === 'concept' && shots.length === 0) setShots(buildShots(brief, selectedConcept, assets.length))
+    if (stage === 'concept' && shots.length === 0) setShots(fitShotsToDuration(buildShots(brief, selectedConcept, assets.length)))
     if (index < stages.length - 1) goTo(stages[index + 1].id)
   }
 
@@ -250,7 +268,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
         setPlannerRationale(run.rationale)
         setAudioPlan(run.audioPlan)
         setStage('generate')
-        setShots(run.shots.map((shot) => ({ ...shot, status: 'ready', progress: 0 })))
+        setShots(fitShotsToDuration(run.shots).map((shot) => ({ ...shot, status: 'ready', progress: 0 })))
         setVideoTask(null)
         setVideoError('')
         setAudioTask(null)
@@ -265,7 +283,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
     }
     const inferredId = brief.price || brief.cta ? 'conversion' : brief.sellingPoint ? 'proof' : 'emotion'
     const inferredConcept = conceptOptions.find((concept) => concept.id === inferredId) || conceptOptions[0]
-    const draft = buildShots(brief, inferredConcept, assets.length)
+    const draft = fitShotsToDuration(buildShots(brief, inferredConcept, assets.length))
     setSelectedConceptId(inferredConcept.id)
     setBackendConnected(false)
     setPlannerProvider('local-rules')
@@ -302,7 +320,9 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
           if (current.status === 'succeeded') {
             window.clearInterval(timer)
             setShots((items) => items.map((shot) => ({ ...shot, status: 'review', progress: 100 })))
-            notify('H3 Lite 预览生成完成')
+            notify('画面生成完成，继续添加旁白和配乐')
+            const soundTimer = window.setTimeout(() => document.getElementById('sound-director')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 500)
+            timers.current.push(soundTimer)
           } else if (current.status === 'failed' || current.status === 'cancelled') {
             window.clearInterval(timer)
             setVideoError(current.error || '视频生成失败，请稍后重试')
@@ -366,6 +386,29 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
     }
   }
 
+  const downloadFinalVideo = async () => {
+    if (!mixedVideoUrl) {
+      notify('请先在声音导演中完成成片包装')
+      return
+    }
+    try {
+      const response = await fetch(mixedVideoUrl)
+      if (!response.ok) throw new Error('下载失败')
+      const blobUrl = URL.createObjectURL(await response.blob())
+      const anchor = document.createElement('a')
+      anchor.href = blobUrl
+      anchor.download = `${brief.product || '小店视频'}-成片.mp4`
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000)
+      notify('MP4 已开始下载')
+    } catch {
+      window.open(mixedVideoUrl, '_blank', 'noopener,noreferrer')
+      notify('已打开成片，可通过浏览器保存视频')
+    }
+  }
+
   return (
     <div className={`app-shell ${stage === 'brief' ? 'home-mode' : ''}`}>
       <header className="topbar">
@@ -423,7 +466,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
         {stage === 'concept' && <ConceptStep brief={brief} concepts={conceptOptions} selected={selectedConcept} onSelect={(concept) => { setSelectedConceptId(concept.id); setShots([]) }} onRefresh={() => { setSelectedConceptId('emotion'); setShots([]); notify('已根据当前商品信息更新三套方向') }} />}
         {stage === 'storyboard' && <StoryboardStep shots={shots} updateShot={updateShot} removeShot={removeShot} addShot={addShot} totalDuration={totalDuration} plannerProvider={plannerProvider} />}
         {stage === 'generate' && <GenerateStep brief={brief} shots={shots} updateShot={updateShot} removeShot={removeShot} addShot={addShot} retryShot={retryShot} completion={completion} concept={selectedConcept} onEditConcept={() => goTo('concept')} onEditStoryboard={() => goTo('storyboard')} backendConnected={backendConnected} plannerProvider={plannerProvider} plannerRationale={plannerRationale} videoTask={videoTask} videoError={videoError} audioPlan={audioPlan} setAudioPlan={setAudioPlan} audioTask={audioTask} audioBusy={audioBusy} generateVoiceover={generateVoiceover} mixing={mixing} mixVoiceover={mixVoiceover} mixedVideoUrl={mixedVideoUrl} soundTemplates={soundTemplates} selectedSoundId={selectedSoundId} setSelectedSoundId={setSelectedSoundId} />}
-        {stage === 'export' && <ExportStep brief={brief} shots={shots} totalDuration={totalDuration} notify={notify} videoSettings={videoSettings} videoUrl={mixedVideoUrl || videoTask?.video_url || ''} />}
+        {stage === 'export' && <ExportStep brief={brief} shots={shots} totalDuration={totalDuration} notify={notify} videoSettings={videoSettings} videoUrl={mixedVideoUrl} />}
       </main>
 
       <aside className="inspector">
@@ -464,10 +507,12 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
           <button className="primary-button" onClick={startRealVideo} disabled={!backendConnected}><Sparkles size={17} />确认预算并生成</button>
         ) : stage === 'generate' ? (
           videoTask?.status === 'succeeded'
-            ? <button className="primary-button" onClick={() => goTo('export')}><Film size={17} />查看成片</button>
+            ? mixedVideoUrl
+              ? <button className="primary-button" onClick={() => goTo('export')}><Film size={17} />查看成片</button>
+              : <button className="primary-button" onClick={() => document.getElementById('sound-director')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><Layers3 size={17} />继续声音与包装</button>
             : <button className="primary-button" onClick={startRealVideo} disabled={!backendConnected || ['submitted', 'queued', 'processing'].includes(videoTask?.status || '')}>{['submitted', 'queued', 'processing'].includes(videoTask?.status || '') ? <><LoaderCircle className="spin" size={17} />H3 Lite 生成中</> : <><Sparkles size={17} />确认约 ¥{(Math.min(15, Math.max(4, totalDuration || 4)) * .18).toFixed(2)} 并生成</>}</button>
         ) : stage === 'export' ? (
-          <button className="primary-button" onClick={() => notify('演示版已准备导出')}><Download size={17} />导出 MP4</button>
+          <button className="primary-button" onClick={downloadFinalVideo} disabled={!mixedVideoUrl}><Download size={17} />导出 MP4</button>
         ) : stage === 'brief' ? (
           <button className="primary-button agent-launch" onClick={runAgent} disabled={!briefReady}><Sparkles size={17} />交给 Agent 自动制作</button>
         ) : (
@@ -576,7 +621,7 @@ function StoryboardStep({ shots, updateShot, removeShot, addShot, totalDuration,
   const covered = shots.filter((shot) => shot.evidence && shot.evidence !== '待指定').length
   const highRisk = shots.filter((shot) => shot.riskLevel === '高').length
   const readyAssets = shots.filter((shot) => !shot.source.startsWith('待')).length
-  const cost = shots.reduce((sum, shot) => sum + estimateShotCost(shot), 0)
+  const cost = estimateProductionCost(totalDuration)
 
   return <section className="storyboard-stage">
     <StepHeading kicker="可审核分镜" title="每一镜，都要有拍它的理由。" copy={`当前 ${shots.length} 个镜头，共 ${totalDuration} 秒。先核对卖点、素材和风险，再把预算交给模型。`} />
@@ -603,7 +648,7 @@ function StoryboardStep({ shots, updateShot, removeShot, addShot, totalDuration,
             <label><span><Route size={12} />生成路线</span><select value={shot.generationMethod} onChange={(e) => updateShot(shot.id, { generationMethod: e.target.value as GenerationMethod })}><option>文生视频</option><option>图生视频</option><option>真实素材运镜</option><option>确定性合成</option></select></label>
             <div className={`risk-cell risk-${shot.riskLevel}`}><span>风险 {shot.riskLevel}</span><p>{shot.riskNote}</p></div>
           </div>
-          <div className="shot-actions"><span>{shot.generationMethod} · 预计 ¥{estimateShotCost(shot).toFixed(2)}</span><button onClick={() => removeShot(shot.id)}><Trash2 size={14} />删除</button></div>
+          <div className="shot-actions"><span>{shot.generationMethod} · 合并为一次 {Math.min(15, totalDuration)} 秒生成</span><button onClick={() => removeShot(shot.id)}><Trash2 size={14} />删除</button></div>
         </div>
       </article>)}
       <button className="add-shot" onClick={addShot}><Plus size={20} />增加一个镜头</button>
@@ -648,7 +693,6 @@ function GenerateStep({ brief, shots, updateShot, removeShot, addShot, retryShot
     </div>
     <div className="generation-summary"><div><strong>{completion}/{shots.length}</strong><span>镜头完成</span></div><div className="overall-progress"><span style={{ width: `${shots.length ? completion / shots.length * 100 : 0}%` }} /></div><small>{backendConnected ? `${plannerProvider.startsWith('groq:qwen') ? 'Qwen 策划' : plannerProvider === 'mock-fallback' ? '规则回退' : '后端策划'} · H3 Lite 480P 已连接` : '本地演示 · 不产生费用'}</small></div>
     {videoError && <div className="video-task-error"><ShieldAlert size={16} /><span><strong>生成未完成</strong>{videoError}</span></div>}
-    {videoTask?.video_url && <div className="real-video-result"><div><span>真实模型结果</span><strong>MiniMax H3 Lite · 480P</strong></div><video src={videoTask.video_url} controls playsInline /></div>}
     <details className="inline-storyboard" open={!videoTask}>
       <summary><span><Film size={15} />完整分镜 · {shots.length} 镜</span><small>展开后可直接修改，生成 Prompt 会使用最新内容</small><ChevronDown size={15} /></summary>
       <div className="inline-shot-list">
@@ -670,41 +714,66 @@ function GenerateStep({ brief, shots, updateShot, removeShot, addShot, retryShot
         <button className="inline-add-shot" onClick={addShot}><Plus size={15} />补充一个镜头</button>
       </div>
     </details>
-    <section className="sound-plan">
-      <div className="sound-plan-head"><span><Layers3 size={15} />声音导演</span><small>Qwen 方案 · 可编辑</small></div>
-      <div className="sound-plan-grid">
-        <label className="voiceover-field"><span>旁白文案</span><textarea rows={3} value={audioPlan.voiceover} onChange={(event) => setAudioPlan({ ...audioPlan, voiceover: event.target.value })} /></label>
-        <label><span>声音风格</span><input value={audioPlan.voiceStyle} onChange={(event) => setAudioPlan({ ...audioPlan, voiceStyle: event.target.value })} /></label>
-        <label><span>音乐氛围</span><input value={audioPlan.bgmMood} onChange={(event) => setAudioPlan({ ...audioPlan, bgmMood: event.target.value })} /></label>
-        <label className="sound-effects-field"><span>环境音建议</span><input value={audioPlan.soundEffects.join('、')} onChange={(event) => setAudioPlan({ ...audioPlan, soundEffects: event.target.value.split(/[、,，]/).map((item) => item.trim()).filter(Boolean) })} /></label>
-      </div>
-      {soundTemplates.length > 0 && <div className="music-templates">
-        <div className="music-templates-title"><span>原创背景音乐</span><small>已按“{audioPlan.bgmMood}”自动匹配，可试听切换</small></div>
-        <div className="music-template-list">{soundTemplates.map((template, index) => <button type="button" className={selectedSoundId === template.id ? 'selected' : ''} key={template.id} onClick={() => { setSelectedSoundId(template.id); const player = document.getElementById(`music-${template.id}`) as HTMLAudioElement | null; player?.play().catch(() => undefined) }}>
-          <span className="music-wave" aria-hidden="true">{[3, 7, 5, 9, 4, 8].map((height, bar) => <i key={bar} style={{ height: `${height + index}px` }} />)}</span>
-          <span><strong>{template.name}</strong><small>{template.description}</small></span>
-          <em>{selectedSoundId === template.id ? '已选' : '试听'}</em>
-          <audio id={`music-${template.id}`} src={template.preview_url} preload="none" />
-        </button>)}</div>
-      </div>}
-      <div className="sound-plan-actions">
-        <div><strong>MiniMax Speech 02 Turbo</strong><span>预计约 ¥{(audioPlan.voiceover.length * .00006 * 7.2).toFixed(3)} · 点击后才计费</span></div>
-        <button onClick={generateVoiceover} disabled={!audioPlan.voiceover.trim() || audioBusy}>{audioBusy ? <><LoaderCircle className="spin" size={14} />生成旁白中</> : <><Sparkles size={14} />确认并生成旁白</>}</button>
-      </div>
-      {audioTask?.audio_url && <div className="audio-result"><div><span>旁白试听</span><small>{audioTask.model} · {(audioTask.duration_ms / 1000).toFixed(1)} 秒</small></div><audio src={audioTask.audio_url} controls /><button onClick={mixVoiceover} disabled={!videoTask?.video_url || mixing || Boolean(mixedVideoUrl)}>{mixedVideoUrl ? <><Check size={14} />成片包装完成</> : mixing ? <><LoaderCircle className="spin" size={14} />包装成片中</> : <><Layers3 size={14} />自动包装成片</>}</button></div>}
-      <div className="auto-packaging"><span><Check size={13} />逐句字幕</span><span><Check size={13} />品牌角标</span><span className={brief.price ? '' : 'muted'}><Check size={13} />价格贴纸</span><span className={brief.cta ? '' : 'muted'}><Check size={13} />行动指引</span></div>
-      <p className="sound-roadmap">系统会自动完成配乐、闪避混音和文字包装；字幕跟随旁白，价格与行动指引仅在收尾出现。</p>
-    </section>
     <div className="job-list">
-      {shots.map((shot) => <article key={shot.id} className="job-row">
-        <div className="job-thumbnail"><span>{shot.order}</span><Film size={18} /></div>
+      {shots.map((shot, index) => {
+        const startAt = shots.slice(0, index).reduce((sum, item) => sum + item.duration, 0)
+        const previewAt = Math.min(14.5, startAt * 15 / Math.max(1, shots.reduce((sum, item) => sum + item.duration, 0)))
+        return <article key={shot.id} className="job-row">
+        <div className="job-thumbnail"><span>{shot.order}</span>{videoTask?.video_url && shot.status === 'review' ? <video src={`${videoTask.video_url}#t=${previewAt.toFixed(1)}`} muted playsInline preload="metadata" /> : <Film size={18} />}</div>
         <div className="job-copy"><strong>{shot.title}</strong><span>{shot.duration} 秒 · {shot.camera}</span><div className="shot-progress"><span style={{ width: `${shot.progress}%` }} /></div></div>
         <div className={`job-status ${shot.status}`}>
           {shot.status === 'review' ? <><Check size={15} />待复核</> : shot.status === 'generating' ? <><LoaderCircle className="spin" size={15} />生成中</> : shot.status === 'ready' ? '等待确认' : shot.status === 'retry' ? '需要重试' : '排队中'}
         </div>
         <button className="retry-button" disabled={shot.status !== 'review'} onClick={() => retryShot(shot.id)}><RefreshCw size={14} />重试</button>
-      </article>)}
+      </article>})}
     </div>
+    {videoTask?.status === 'succeeded' && <SoundDirector brief={brief} audioPlan={audioPlan} setAudioPlan={setAudioPlan} audioTask={audioTask} audioBusy={audioBusy} generateVoiceover={generateVoiceover} mixing={mixing} mixVoiceover={mixVoiceover} mixedVideoUrl={mixedVideoUrl} soundTemplates={soundTemplates} selectedSoundId={selectedSoundId} setSelectedSoundId={setSelectedSoundId} />}
+  </section>
+}
+
+function SoundDirector({ brief, audioPlan, setAudioPlan, audioTask, audioBusy, generateVoiceover, mixing, mixVoiceover, mixedVideoUrl, soundTemplates, selectedSoundId, setSelectedSoundId }: {
+  brief: Brief; audioPlan: AudioPlan; setAudioPlan: (value: AudioPlan) => void; audioTask: AudioTaskResponse | null; audioBusy: boolean;
+  generateVoiceover: () => void; mixing: boolean; mixVoiceover: () => void; mixedVideoUrl: string;
+  soundTemplates: SoundTemplate[]; selectedSoundId: string; setSelectedSoundId: (value: string) => void
+}) {
+  const [playingSoundId, setPlayingSoundId] = useState('')
+  const toggleMusic = (template: SoundTemplate) => {
+    const players = Array.from(document.querySelectorAll<HTMLAudioElement>('.music-template-list audio'))
+    const player = document.getElementById(`music-${template.id}`) as HTMLAudioElement | null
+    if (!player) return
+    if (playingSoundId === template.id && !player.paused) {
+      player.pause()
+      setPlayingSoundId('')
+      return
+    }
+    players.forEach((item) => { if (item !== player) { item.pause(); item.currentTime = 0 } })
+    setSelectedSoundId(template.id)
+    player.play().then(() => setPlayingSoundId(template.id)).catch(() => setPlayingSoundId(''))
+  }
+  return <section className="sound-plan" id="sound-director">
+    <div className="sound-plan-head"><span><Layers3 size={15} />声音导演</span><small>视频完成后 · Qwen 方案可编辑</small></div>
+    <div className="sound-plan-grid">
+      <label className="voiceover-field"><span>旁白文案</span><textarea rows={3} value={audioPlan.voiceover} onChange={(event) => setAudioPlan({ ...audioPlan, voiceover: event.target.value })} /></label>
+      <label><span>声音风格</span><input value={audioPlan.voiceStyle} onChange={(event) => setAudioPlan({ ...audioPlan, voiceStyle: event.target.value })} /></label>
+      <label><span>音乐氛围</span><input value={audioPlan.bgmMood} onChange={(event) => setAudioPlan({ ...audioPlan, bgmMood: event.target.value })} /></label>
+      <label className="sound-effects-field"><span>环境音建议</span><input value={audioPlan.soundEffects.join('、')} onChange={(event) => setAudioPlan({ ...audioPlan, soundEffects: event.target.value.split(/[、,，]/).map((item) => item.trim()).filter(Boolean) })} /></label>
+    </div>
+    {soundTemplates.length > 0 && <div className="music-templates">
+      <div className="music-templates-title"><span>原创背景音乐</span><small>已按“{audioPlan.bgmMood}”自动匹配，可试听和暂停</small></div>
+      <div className="music-template-list">{soundTemplates.map((template, index) => <button type="button" className={selectedSoundId === template.id ? 'selected' : ''} key={template.id} onClick={() => toggleMusic(template)}>
+        <span className="music-wave" aria-hidden="true">{playingSoundId === template.id ? <Pause size={13} /> : [3, 7, 5, 9, 4, 8].map((height, bar) => <i key={bar} style={{ height: `${height + index}px` }} />)}</span>
+        <span><strong>{template.name}</strong><small>{template.description}</small></span>
+        <em>{playingSoundId === template.id ? '暂停' : selectedSoundId === template.id ? '已选 · 播放' : '试听'}</em>
+        <audio id={`music-${template.id}`} src={template.preview_url} preload="none" onEnded={() => setPlayingSoundId('')} />
+      </button>)}</div>
+    </div>}
+    <div className="sound-plan-actions">
+      <div><strong>MiniMax Speech 02 Turbo</strong><span>预计约 ¥{(audioPlan.voiceover.length * .00006 * 7.2).toFixed(3)} · 点击后才计费</span></div>
+      <button onClick={generateVoiceover} disabled={!audioPlan.voiceover.trim() || audioBusy}>{audioBusy ? <><LoaderCircle className="spin" size={14} />生成旁白中</> : <><Sparkles size={14} />确认并生成旁白</>}</button>
+    </div>
+    {audioTask?.audio_url && <div className="audio-result"><div><span>旁白试听</span><small>{audioTask.model} · {(audioTask.duration_ms / 1000).toFixed(1)} 秒</small></div><audio src={audioTask.audio_url} controls /><button onClick={mixVoiceover} disabled={mixing || Boolean(mixedVideoUrl)}>{mixedVideoUrl ? <><Check size={14} />成片包装完成</> : mixing ? <><LoaderCircle className="spin" size={14} />包装成片中</> : <><Layers3 size={14} />自动包装成片</>}</button></div>}
+    <div className="auto-packaging"><span><Check size={13} />逐句字幕</span><span><Check size={13} />品牌角标</span><span className={brief.price ? '' : 'muted'}><Check size={13} />价格贴纸</span><span className={brief.cta ? '' : 'muted'}><Check size={13} />行动指引</span></div>
+    <p className="sound-roadmap">系统会自动完成配乐、闪避混音和文字包装；完成后才能进入最终成片和导出。</p>
   </section>
 }
 
@@ -715,7 +784,7 @@ function ExportStep({ brief, shots, totalDuration, notify, videoSettings, videoU
     <div className="export-layout">
       <div className={`phone-preview ${playing ? 'playing' : ''}`}>
         {videoUrl ? <video className="final-video" src={videoUrl} controls autoPlay={playing} playsInline /> : <div className="preview-scene"><div className="sun-disc" /><div className="cup"><span /></div><div className="preview-grain" /></div>}
-        <div className="preview-copy"><small>{brief.brand}</small><strong>{brief.product}</strong><span>{brief.price}</span><p>{brief.cta}</p></div>
+        {!videoUrl && <div className="preview-copy"><small>{brief.brand}</small><strong>{brief.product}</strong><span>{brief.price}</span><p>{brief.cta}</p></div>}
         {!videoUrl && <button className="play-button" onClick={() => setPlaying(!playing)} aria-label={playing ? '暂停预览' : '播放预览'}>{playing ? <span className="pause-icon">Ⅱ</span> : <Play fill="currentColor" size={24} />}</button>}
         <div className="preview-timeline"><span className={playing ? 'animate' : ''} /></div>
       </div>
