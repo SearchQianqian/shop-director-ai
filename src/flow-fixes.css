@@ -7,7 +7,7 @@
 .brand-mark{width:34px;height:34px;border-radius:0;background:none;box-shadow:none;overflow:visible}
 .brand-mark .director-mark{width:34px;height:34px}
 .login-message h1{margin-bottom:0}
-.login-page{position:relative;display:grid;grid-template-columns:minmax(540px,1.15fr) minmax(460px,.85fr);min-height:100vh;padding:0;overflow:hidden;isolation:isolate;background:#08070c}
+.login-page{position:relative;display:grid;grid-template-columns:minmax(560px,760px) minmax(440px,500px);justify-content:center;column-gap:64px;min-height:100vh;padding:0 34px;overflow:hidden;isolation:isolate;background:#08070c}
 .login-atmosphere{position:absolute;z-index:0;inset:-12%;overflow:hidden;background:radial-gradient(circle at 48% 48%,rgba(90,54,160,.16),transparent 32%),linear-gradient(135deg,#0b0910,#07070a 62%)}
 .login-atmosphere i{position:absolute;display:block;border-radius:50%;filter:blur(12px);opacity:.72;will-change:transform}
 .login-atmosphere i:nth-child(1){width:42vw;height:42vw;left:6%;top:-17%;background:radial-gradient(circle at 40% 40%,rgba(193,132,255,.88),rgba(107,58,214,.3) 44%,transparent 70%);animation:directorLightOne 7s ease-in-out infinite alternate}
@@ -16,11 +16,11 @@
 .login-atmosphere span{position:absolute;left:22%;top:-34%;width:20%;height:168%;transform:rotate(18deg);background:linear-gradient(90deg,transparent,rgba(187,154,255,.11),transparent);filter:blur(8px);animation:directorBeam 8s ease-in-out infinite alternate}
 .login-atmosphere:after{content:"";position:absolute;inset:-20%;opacity:.16;background-image:linear-gradient(rgba(195,170,255,.16) 1px,transparent 1px),linear-gradient(90deg,rgba(102,215,221,.1) 1px,transparent 1px);background-size:70px 70px;mask-image:radial-gradient(circle at 50% 50%,#000,transparent 70%);animation:backgroundGridDrift 12s linear infinite}
 .login-story,.login-panel{position:relative;z-index:1;background:transparent}
-.login-story{width:100%;min-height:100vh;padding:42px clamp(42px,6vw,92px);display:flex;flex-direction:column}
+.login-story{width:100%;min-height:100vh;padding:42px 24px;display:flex;flex-direction:column}
 .login-story:after{content:"";position:absolute;z-index:-1;inset:8% 4%;border:1px solid rgba(194,162,255,.08);border-radius:46% 54% 58% 42% / 42% 38% 62% 58%;animation:directorOrbit 12s ease-in-out infinite alternate;pointer-events:none}
 .login-message{width:100%;max-width:670px;margin:auto 0;text-align:left}
 .login-message h1{font-size:clamp(50px,5vw,74px);line-height:1.06}
-.login-panel{position:relative;width:100%;min-height:100vh;padding:42px;display:grid;place-items:center}
+.login-panel{position:relative;width:100%;min-height:100vh;padding:42px 20px;display:grid;place-items:center}
 .login-panel:before{display:none}
 .login-card{position:relative;width:min(430px,100%);padding:34px;border-color:rgba(192,163,255,.2);background:linear-gradient(145deg,rgba(27,24,36,.88),rgba(13,13,19,.82));box-shadow:0 34px 110px rgba(0,0,0,.62),0 0 70px rgba(116,74,221,.13),inset 0 1px 0 rgba(255,255,255,.06);backdrop-filter:blur(24px) saturate(1.18)}
 .login-card{margin:0 auto}
@@ -36,6 +36,7 @@
 @keyframes backgroundGridDrift{to{transform:translate3d(70px,70px,0)}}
 @media(prefers-reduced-motion:reduce){.login-atmosphere i,.login-atmosphere span,.login-atmosphere:after,.login-story:after{animation:none!important}}
 @media(max-width:820px){.login-page{display:block;padding:0;overflow:auto}.login-story{min-height:36vh;padding:28px 24px}.login-brand>svg{width:36px;height:36px;flex-basis:36px}.login-message{margin:54px 0 36px;text-align:left}.login-message h1{font-size:42px}.login-panel{min-height:64vh;padding:24px}.login-card{padding:24px}}
+@media(min-width:821px) and (max-width:1250px){.login-page{grid-template-columns:minmax(500px,1fr) 430px;column-gap:24px;padding:0 20px}.login-story{padding-left:22px;padding-right:22px}.login-panel{padding-left:8px;padding-right:8px}}
 .composer-question{display:flex;align-items:center;gap:8px;padding:13px 17px 4px;color:#c7b7ee;font-size:10px;font-weight:650}
 .composer-question svg{color:#8f6ce6}
 .asset-understanding{display:flex;align-items:center;justify-content:center;gap:7px;color:#66cba7;font-size:8px;margin:11px 0 -3px}
