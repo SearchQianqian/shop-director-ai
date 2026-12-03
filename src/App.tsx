@@ -18,6 +18,7 @@ const stages: { id: Stage; label: string; helper: string }[] = [
   { id: 'concept', label: '选择创意', helper: '方向与预算' },
   { id: 'storyboard', label: '确认分镜', helper: '镜头与文案' },
   { id: 'generate', label: '生成镜头', helper: '进度与重试' },
+  { id: 'sound', label: '声音包装', helper: '旁白与配乐' },
   { id: 'export', label: '完成成片', helper: '预览与导出' },
 ]
 
@@ -245,7 +246,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
   }, [shots, brief])
 
   useEffect(() => {
-    if (!backendConnected || stage !== 'generate') return
+    if (!backendConnected || stage !== 'sound') return
     let active = true
     getSoundTemplates(audioPlan.bgmMood).then((templates) => {
       if (!active) return
@@ -266,7 +267,15 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
       notify('先描述创作目标或上传商品素材')
       return
     }
-    if (['storyboard', 'generate', 'export'].includes(target) && shots.length === 0) setShots(fitShotsToDuration(buildShots(brief, selectedConcept, assets.length), targetDurationSeconds))
+    if (target === 'sound' && videoTask?.status !== 'succeeded') {
+      notify('请先生成并确认分镜视频')
+      return
+    }
+    if (target === 'export' && !mixedVideoUrl) {
+      notify('请先完成旁白与配乐包装')
+      return
+    }
+    if (['storyboard', 'generate', 'sound', 'export'].includes(target) && shots.length === 0) setShots(fitShotsToDuration(buildShots(brief, selectedConcept, assets.length), targetDurationSeconds))
     setStage(target)
     setMobileNav(false)
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -499,13 +508,11 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
   }
 
   const continueToSound = () => {
-    const target = document.getElementById('sound-director')
-    if (!target) {
+    if (videoTask?.status !== 'succeeded') {
       notify('请等待镜头生成完成后再进入声音包装')
       return
     }
-    target.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    window.setTimeout(() => target.focus({ preventScroll: true }), 350)
+    goTo('sound')
   }
 
   return (
@@ -536,9 +543,9 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
           <button className="icon-button mobile-menu" onClick={() => setMobileNav(false)} aria-label="关闭步骤导航"><X size={18} /></button>
         </div>
         <nav>
-          {stages.filter((item) => ['brief', 'generate', 'export'].includes(item.id)).map((item, index) => {
+          {stages.filter((item) => ['brief', 'generate', 'sound', 'export'].includes(item.id)).map((item, index) => {
             const current = stage === item.id
-            const mainOrder = ['brief', 'generate', 'export']
+            const mainOrder = ['brief', 'generate', 'sound', 'export']
             const complete = mainOrder.indexOf(item.id) < mainOrder.indexOf(stage)
             return (
               <button key={item.id} className={`stage-link ${current ? 'active' : ''}`} onClick={() => goTo(item.id)}>
@@ -560,6 +567,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
         {stage === 'concept' && <ConceptStep brief={brief} concepts={conceptOptions} selected={selectedConcept} onSelect={(concept) => { setSelectedConceptId(concept.id); setShots([]) }} onRefresh={() => { setSelectedConceptId('emotion'); setShots([]); notify('已根据当前商品信息更新三套方向') }} />}
         {stage === 'storyboard' && <StoryboardStep shots={shots} updateShot={updateShot} removeShot={removeShot} addShot={addShot} totalDuration={totalDuration} plannerProvider={plannerProvider} />}
         {stage === 'generate' && <GenerateStep brief={brief} shots={shots} updateShot={updateShot} removeShot={removeShot} addShot={addShot} retryShot={retryShot} completion={completion} concept={selectedConcept} onEditConcept={() => goTo('concept')} onEditStoryboard={() => goTo('storyboard')} backendConnected={backendConnected} plannerProvider={plannerProvider} plannerRationale={plannerRationale} videoTask={videoTask} videoError={videoError} audioPlan={audioPlan} setAudioPlan={setAudioPlan} shotVoiceovers={shotVoiceovers} setShotVoiceovers={setShotVoiceovers} audioTask={audioTask} shotAudioTasks={shotAudioTasks} audioBusy={audioBusy} generateVoiceover={generateVoiceover} mixing={mixing} mixVoiceover={mixVoiceover} mixedVideoUrl={mixedVideoUrl} soundTemplates={soundTemplates} selectedSoundId={selectedSoundId} setSelectedSoundId={setSelectedSoundId} />}
+        {stage === 'sound' && <SoundStep brief={brief} shots={shots} audioPlan={audioPlan} setAudioPlan={setAudioPlan} shotVoiceovers={shotVoiceovers} setShotVoiceovers={setShotVoiceovers} audioTask={audioTask} shotAudioTasks={shotAudioTasks} audioBusy={audioBusy} generateVoiceover={generateVoiceover} mixing={mixing} mixVoiceover={mixVoiceover} mixedVideoUrl={mixedVideoUrl} soundTemplates={soundTemplates} selectedSoundId={selectedSoundId} setSelectedSoundId={setSelectedSoundId} />}
         {stage === 'export' && <ExportStep brief={brief} shots={shots} totalDuration={totalDuration} notify={notify} videoSettings={videoSettings} videoUrl={mixedVideoUrl} />}
       </main>
 
@@ -601,10 +609,10 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
           <button className="primary-button" onClick={startRealVideo} disabled={!backendConnected}><Sparkles size={17} />确认预算并生成</button>
         ) : stage === 'generate' ? (
           videoTask?.status === 'succeeded'
-            ? mixedVideoUrl
-              ? <button className="primary-button" onClick={() => goTo('export')}><Film size={17} />查看成片</button>
-              : <button className="primary-button" onClick={continueToSound}><Layers3 size={17} />继续声音与包装</button>
+            ? <button className="primary-button" onClick={continueToSound}><Layers3 size={17} />确认镜头，下一步</button>
             : <button className="primary-button" onClick={startRealVideo} disabled={!backendConnected || ['submitted', 'queued', 'processing'].includes(videoTask?.status || '')}>{['submitted', 'queued', 'processing'].includes(videoTask?.status || '') ? <><LoaderCircle className="spin" size={17} />视频生成中</> : <><Sparkles size={17} />确认约 ¥{(Math.min(15, Math.max(4, totalDuration || 4)) * .18).toFixed(2)} 并生成</>}</button>
+        ) : stage === 'sound' ? (
+          <button className="primary-button" onClick={() => goTo('export')} disabled={!mixedVideoUrl}><Film size={17} />{mixedVideoUrl ? '查看成片' : '完成包装后继续'}</button>
         ) : stage === 'export' ? (
           <button className="primary-button" onClick={downloadFinalVideo} disabled={!mixedVideoUrl}><Download size={17} />导出 MP4</button>
         ) : stage === 'brief' ? (
@@ -845,7 +853,13 @@ function GenerateStep({ brief, shots, updateShot, removeShot, addShot, retryShot
         </div>
       </article>})}
     </div>
-    {videoTask?.status === 'succeeded' && <SoundDirector brief={brief} shots={shots} audioPlan={audioPlan} setAudioPlan={setAudioPlan} shotVoiceovers={shotVoiceovers} setShotVoiceovers={setShotVoiceovers} audioTask={audioTask} shotAudioTasks={shotAudioTasks} audioBusy={audioBusy} generateVoiceover={generateVoiceover} mixing={mixing} mixVoiceover={mixVoiceover} mixedVideoUrl={mixedVideoUrl} soundTemplates={soundTemplates} selectedSoundId={selectedSoundId} setSelectedSoundId={setSelectedSoundId} />}
+  </section>
+}
+
+function SoundStep(props: React.ComponentProps<typeof SoundDirector>) {
+  return <section className="sound-stage">
+    <StepHeading kicker="声音包装" title="镜头确认后，再完成声音。" copy="逐镜调整旁白，试听完整时间线，并选择背景音乐；声音确认后再合成为最终成片。" />
+    <SoundDirector {...props} />
   </section>
 }
 

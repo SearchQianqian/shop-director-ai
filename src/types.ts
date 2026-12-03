@@ -1,4 +1,4 @@
-export type Stage = 'brief' | 'concept' | 'storyboard' | 'generate' | 'export'
+export type Stage = 'brief' | 'concept' | 'storyboard' | 'generate' | 'sound' | 'export'
 
 export type VideoSettings = {
   aspectRatio: '9:16' | '16:9' | '1:1'
