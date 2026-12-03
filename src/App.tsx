@@ -147,7 +147,6 @@ function LoginScreen({ onAuthenticated }: { onAuthenticated: (token: string) => 
     <section className="login-story">
       <div className="login-brand"><BrandMark /><strong>小店导演</strong></div>
       <div className="login-message">
-        <span className="login-kicker">AI VIDEO WORKSPACE</span>
         <h1>让一个好想法，<br />成为一支好视频。</h1>
       </div>
     </section>
@@ -416,7 +415,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
     }
   }
 
-  const mixVoiceover = async () => {
+  const mixVoiceover = async (musicVolume = 0.2) => {
     const firstVoice = Object.values(shotAudioTasks)[0]?.audio_url || audioTask?.audio_url
     if (!videoTask?.video_url || !firstVoice || mixing) return
     setMixing(true)
@@ -438,7 +437,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
           overlay: '',
           voice_url: shotAudioTasks[shot.id]?.audio_url,
         })),
-      })
+      }, musicVolume)
       setMixedVideoUrl(result.media_url)
       notify(music ? `已逐镜对齐旁白并加入“${music.name}”` : '已完成逐镜旁白对齐')
     } catch (reason) {
@@ -607,6 +606,7 @@ function BriefStep({ brief, setBrief, assets, setAssets, handleAssets, videoSett
     </div>
 
     <div className="agent-composer">
+      <div className="composer-question"><Target size={15} /><span>卖什么、卖给谁、希望顾客做什么？</span></div>
       <div className="composer-assets">
         {assets.map((asset, index) => <div className="composer-thumb" key={asset}><img src={asset} alt={`商品素材 ${index + 1}`} /><button onClick={() => setAssets(assets.filter((_, i) => i !== index))} aria-label="移除素材"><X size={12} /></button></div>)}
         {assets.length < 5 && <label className="composer-upload"><ImagePlus size={18} /><span>{assets.length ? '继续添加' : '上传商品图'}</span><input type="file" accept="image/*" multiple onChange={(e) => handleAssets(e.target.files)} /></label>}
@@ -618,6 +618,8 @@ function BriefStep({ brief, setBrief, assets, setAssets, handleAssets, videoSett
         <button className="agent-create-button" onClick={onLaunch} disabled={!briefReady || launching}>{launching ? <><LoaderCircle className="spin" size={16} />正在创建任务</> : <><Sparkles size={16} />开始制作</>}</button>
       </div>
     </div>
+
+    {assets.length > 0 && <div className="asset-understanding"><ScanSearch size={14} /><span>已读取 {assets.length} 张素材，生成时会优先保持商品外观；商品名称和卖点由你最终确认。</span></div>}
 
     <div className="prompt-suggestions">
       <span>试试</span>
@@ -732,10 +734,21 @@ function GenerateStep({ brief, shots, updateShot, removeShot, addShot, retryShot
   plannerRationale: string; videoTask: VideoTaskResponse | null; videoError: string;
   audioPlan: AudioPlan; setAudioPlan: (value: AudioPlan) => void; audioTask: AudioTaskResponse | null; shotAudioTasks: Record<string, AudioTaskResponse>; audioBusy: boolean;
   shotVoiceovers: Record<string, string>; setShotVoiceovers: React.Dispatch<React.SetStateAction<Record<string, string>>>;
-  generateVoiceover: () => void; mixing: boolean; mixVoiceover: () => void; mixedVideoUrl: string;
+  generateVoiceover: () => void; mixing: boolean; mixVoiceover: (musicVolume?: number) => void; mixedVideoUrl: string;
   soundTemplates: SoundTemplate[]; selectedSoundId: string; setSelectedSoundId: (value: string) => void
 }) {
   const pending = ['submitted', 'queued', 'processing'].includes(videoTask?.status || '')
+  const [approvedShots, setApprovedShots] = useState<string[]>([])
+  const reviewShot = (id: string) => setApprovedShots((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id])
+  const redoShot = (id: string) => { setApprovedShots((current) => current.filter((item) => item !== id)); retryShot(id) }
+  const agentSteps = [
+    { label: '理解商品', complete: true },
+    { label: '确定传播策略', complete: true },
+    { label: '规划镜头', complete: true },
+    { label: '生成画面', complete: completion === shots.length, running: pending },
+    { label: '匹配声音', complete: Boolean(audioTask), running: audioBusy },
+    { label: '合成成片', complete: Boolean(mixedVideoUrl), running: mixing },
+  ]
   return <section>
     <StepHeading kicker="导演 Agent" title={videoTask?.status === 'succeeded' ? '真实视频已经生成。' : videoTask ? '你可以先离开，视频正在制作。' : '方案已就绪，确认预算后开始生成。'} copy="AI 导演已完成策略选择、分镜规划与生成任务编排；确认预算后开始制作真实视频。" />
     <div className="agent-plan">
@@ -755,15 +768,16 @@ function GenerateStep({ brief, shots, updateShot, removeShot, addShot, retryShot
         </div>
       </div>
     </div>
-    <div className="agent-trace" aria-label="Agent执行过程">
-      <span className="done"><Check size={13} />理解商品与目标</span>
-      <span className="done"><Check size={13} />选择创意策略</span>
-      <span className="done"><Check size={13} />生成并校验分镜</span>
-      <span className={completion === shots.length ? 'done' : pending ? 'running' : ''}>{completion === shots.length ? <Check size={13} /> : pending ? <LoaderCircle className="spin" size={13} /> : <Clock3 size={13} />}{completion === shots.length ? '真实视频已完成' : pending ? '视频生成中' : '等待预算确认'}</span>
+    <div className="preflight-card">
+      <div className="preflight-title"><FileCheck2 size={15} /><span><strong>生成前只确认这四项</strong><small>确认后才会产生视频生成费用</small></span></div>
+      <div className="preflight-grid"><span><small>视频目标</small>{brief.goal || '待补充'}</span><span><small>核心卖点</small>{brief.sellingPoint || '以真实商品为核心'}</span><span><small>预计时长</small>{shots.reduce((sum, shot) => sum + shot.duration, 0)} 秒</span><span><small>预计费用</small>约 ¥{(Math.min(15, Math.max(4, shots.reduce((sum, shot) => sum + shot.duration, 0))) * .18).toFixed(2)}</span></div>
+    </div>
+    <div className="agent-trace agent-trace-six" aria-label="Agent执行过程">
+      {agentSteps.map((step) => <span key={step.label} className={step.complete ? 'done' : step.running ? 'running' : ''}>{step.complete ? <Check size={13} /> : step.running ? <LoaderCircle className="spin" size={13} /> : <Clock3 size={13} />}{step.label}</span>)}
     </div>
     <div className="generation-summary"><div><strong>{completion}/{shots.length}</strong><span>镜头完成</span></div><div className="overall-progress"><span style={{ width: `${shots.length ? completion / shots.length * 100 : 0}%` }} /></div><small>{backendConnected ? `${plannerProvider === 'mock-fallback' ? '规则回退' : 'AI 导演策划'} · 480P 生成服务已连接` : '本地演示 · 不产生费用'}</small></div>
     {videoError && <div className="video-task-error"><ShieldAlert size={16} /><span><strong>生成未完成</strong>{videoError}</span></div>}
-    <details className="inline-storyboard" open={!videoTask}>
+    <details className="inline-storyboard">
       <summary><span><Film size={15} />完整分镜 · {shots.length} 镜</span><small>展开后可直接修改，生成 Prompt 会使用最新内容</small><ChevronDown size={15} /></summary>
       <div className="inline-shot-list">
         {shots.map((shot) => <article className="inline-shot" key={shot.id}>
@@ -794,10 +808,12 @@ function GenerateStep({ brief, shots, updateShot, removeShot, addShot, retryShot
           : <div className="job-thumbnail"><span>{shot.order}</span><Film size={18} /></div>}
         <div className="job-copy"><strong>{shot.title}</strong><span>{shot.duration} 秒 · {shot.camera}</span><div className="shot-progress"><span style={{ width: `${shot.progress}%` }} /></div></div>
         <div className={`job-status ${shot.status}`}>
-          {shot.status === 'review' ? <><Check size={15} />待复核</> : shot.status === 'generating' ? <><LoaderCircle className="spin" size={15} />生成中</> : shot.status === 'ready' ? '等待确认' : shot.status === 'retry' ? '需要重试' : '排队中'}
+          {approvedShots.includes(shot.id) ? <><Check size={15} />已通过</> : shot.status === 'review' ? <><Check size={15} />待复核</> : shot.status === 'generating' ? <><LoaderCircle className="spin" size={15} />生成中</> : shot.status === 'ready' ? '等待确认' : shot.status === 'retry' ? '需要重试' : '排队中'}
         </div>
         <div className="job-actions">
-          <button className="retry-button" disabled={shot.status !== 'review'} onClick={() => retryShot(shot.id)}><RefreshCw size={14} />重做本镜</button>
+          <span className="version-chip">v{shot.retryCount + 1}</span>
+          <button className={`approve-shot ${approvedShots.includes(shot.id) ? 'approved' : ''}`} disabled={shot.status !== 'review'} onClick={() => reviewShot(shot.id)}><Check size={14} />{approvedShots.includes(shot.id) ? '取消通过' : '通过'}</button>
+          <button className="retry-button" disabled={shot.status !== 'review'} onClick={() => redoShot(shot.id)}><RefreshCw size={14} />重做本镜 · +¥{estimateShotCost(shot).toFixed(2)}</button>
         </div>
       </article>})}
     </div>
@@ -848,13 +864,14 @@ function ShotClipPreview({ src, start, end, duration, label, order }: { src: str
 function SoundDirector({ brief, shots, audioPlan, setAudioPlan, shotVoiceovers, setShotVoiceovers, audioTask, shotAudioTasks, audioBusy, generateVoiceover, mixing, mixVoiceover, mixedVideoUrl, soundTemplates, selectedSoundId, setSelectedSoundId }: {
   brief: Brief; shots: Shot[]; audioPlan: AudioPlan; setAudioPlan: (value: AudioPlan) => void;
   shotVoiceovers: Record<string, string>; setShotVoiceovers: React.Dispatch<React.SetStateAction<Record<string, string>>>; audioTask: AudioTaskResponse | null; shotAudioTasks: Record<string, AudioTaskResponse>; audioBusy: boolean;
-  generateVoiceover: () => void; mixing: boolean; mixVoiceover: () => void; mixedVideoUrl: string;
+  generateVoiceover: () => void; mixing: boolean; mixVoiceover: (musicVolume?: number) => void; mixedVideoUrl: string;
   soundTemplates: SoundTemplate[]; selectedSoundId: string; setSelectedSoundId: (value: string) => void
 }) {
   const [playingSoundId, setPlayingSoundId] = useState('')
   const [voicePlaying, setVoicePlaying] = useState(false)
   const [playingVoiceId, setPlayingVoiceId] = useState('')
   const [timelineElapsed, setTimelineElapsed] = useState(0)
+  const [musicVolume, setMusicVolume] = useState(20)
   const voicePlayers = useRef<Record<string, HTMLAudioElement | null>>({})
   const timelineTimers = useRef<number[]>([])
   const timelineInterval = useRef<number | null>(null)
@@ -946,12 +963,13 @@ function SoundDirector({ brief, shots, audioPlan, setAudioPlan, shotVoiceovers, 
         <em>{playingSoundId === template.id ? '暂停' : selectedSoundId === template.id ? '已选 · 播放' : '试听'}</em>
         <audio id={`music-${template.id}`} src={template.preview_url} preload="none" onEnded={() => setPlayingSoundId('')} />
       </button>)}</div>
+      <div className="music-mix-control"><span>背景音乐音量</span><input aria-label="背景音乐音量" type="range" min="0" max="50" value={musicVolume} onChange={(event) => setMusicVolume(Number(event.target.value))} /><strong>{musicVolume === 0 ? '关闭' : `${musicVolume}%`}</strong></div>
     </div>}
     <div className="sound-plan-actions">
       <div><strong>智能分镜旁白</strong><span>{shots.filter((shot) => shotVoiceovers[shot.id]?.trim()).length} 个镜头有旁白 · 预计约 ¥{(narrationText.length * .00006 * 7.2).toFixed(3)}</span></div>
       <button onClick={generateVoiceover} disabled={!narrationText || audioBusy}>{audioBusy ? <><LoaderCircle className="spin" size={14} />生成旁白中</> : <><Sparkles size={14} />生成分镜旁白</>}</button>
     </div>
-    {audioTask?.audio_url && <div className="audio-result custom-audio-result"><div><span>连续试听全部旁白</span><small>{Object.keys(shotAudioTasks).length} 段 · 按 {timelineDuration} 秒镜头时间线播放</small></div><div className="voice-preview"><button type="button" onClick={toggleTimelineVoice}>{voicePlaying ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}{voicePlaying ? '暂停全部' : '连续试听'}</button><span><i style={{ width: `${timelineDuration ? timelineElapsed / timelineDuration * 100 : 0}%` }} /></span></div><button onClick={mixVoiceover} disabled={mixing || Boolean(mixedVideoUrl)}>{mixedVideoUrl ? <><Check size={14} />成片包装完成</> : mixing ? <><LoaderCircle className="spin" size={14} />包装成片中</> : <><Layers3 size={14} />按分镜包装成片</>}</button></div>}
+    {audioTask?.audio_url && <div className="audio-result custom-audio-result"><div><span>连续试听全部旁白</span><small>{Object.keys(shotAudioTasks).length} 段 · 按 {timelineDuration} 秒镜头时间线播放</small></div><div className="voice-preview"><button type="button" onClick={toggleTimelineVoice}>{voicePlaying ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}{voicePlaying ? '暂停全部' : '连续试听'}</button><span><i style={{ width: `${timelineDuration ? timelineElapsed / timelineDuration * 100 : 0}%` }} /></span></div><button onClick={() => mixVoiceover(musicVolume / 100)} disabled={mixing || Boolean(mixedVideoUrl)}>{mixedVideoUrl ? <><Check size={14} />成片包装完成</> : mixing ? <><LoaderCircle className="spin" size={14} />包装成片中</> : <><Layers3 size={14} />按分镜包装成片</>}</button></div>}
     <div className="auto-packaging"><span><Check size={13} />逐镜旁白</span><span><Check size={13} />镜头起点对齐</span><span><Check size={13} />超时自动截断</span><span><Check size={13} />背景音乐闪避</span></div>
     <p className="sound-roadmap">当前版本暂不添加字幕与画面文案；每段旁白会在对应镜头切换后开始，并在镜头结束时停止。</p>
   </section>
@@ -959,6 +977,12 @@ function SoundDirector({ brief, shots, audioPlan, setAudioPlan, shotVoiceovers, 
 
 function ExportStep({ brief, shots, totalDuration, notify, videoSettings, videoUrl }: { brief: Brief; shots: Shot[]; totalDuration: number; notify: (message: string) => void; videoSettings: VideoSettings; videoUrl: string }) {
   const [playing, setPlaying] = useState(false)
+  const publishTitle = `${brief.product || '新品'}｜${brief.sellingPoint || '值得认真看见的好物'}`
+  const publishCopy = `${brief.brand ? `${brief.brand}带来` : ''}${brief.product || '本期新品'}，${brief.sellingPoint || '用真实细节呈现产品价值'}。${brief.price ? `${brief.price}，` : ''}${brief.cta || '欢迎了解详情。'}`
+  const hashtags = `#${brief.product || '新品推荐'} #小店好物 #到店体验`
+  const copyText = async (text: string, label: string) => {
+    try { await navigator.clipboard.writeText(text); notify(`${label}已复制`) } catch { notify('浏览器未开放复制权限，请手动复制') }
+  }
   return <section>
     <StepHeading kicker="成片预览" title="交付前，再看最后一遍。" copy="当前成片已完成逐镜旁白对齐与背景音乐混音，暂不叠加字幕和画面文案。" />
     <div className="export-layout">
@@ -971,6 +995,8 @@ function ExportStep({ brief, shots, totalDuration, notify, videoSettings, videoU
       <div className="export-panel">
         <div className="delivery-card"><span>输出规格</span><dl><div><dt>画幅</dt><dd>{videoSettings.aspectRatio}</dd></div><div><dt>时长</dt><dd>{totalDuration} 秒</dd></div><div><dt>分辨率</dt><dd>{videoSettings.resolution}</dd></div><div><dt>帧率</dt><dd>{videoSettings.frameRate} FPS</dd></div><div><dt>编码</dt><dd>{videoSettings.codec} · MP4</dd></div><div><dt>质量</dt><dd>{videoSettings.quality}</dd></div></dl><p className="delivery-note">视频生成、逐镜旁白、配乐和编码已自动完成。</p></div>
         <div className="checklist"><span>发布前检查</span>{['商品与品牌一致', '旁白与镜头对齐', '结尾无重复语音', '音乐版权已确认'].map((item) => <label key={item}><input type="checkbox" defaultChecked /><span><Check size={13} /></span>{item}</label>)}</div>
+        <div className="publish-kit"><div className="publish-kit-head"><span>发布助手</span><small>按当前商品信息自动整理</small></div><label><span>视频标题</span><p>{publishTitle}</p><button onClick={() => copyText(publishTitle, '标题')}>复制</button></label><label><span>发布文案</span><p>{publishCopy}</p><button onClick={() => copyText(publishCopy, '文案')}>复制</button></label><label><span>话题标签</span><p>{hashtags}</p><button onClick={() => copyText(hashtags, '标签')}>复制</button></label></div>
+        <div className="delivery-actions"><button onClick={() => notify('项目已保存，可稍后继续编辑')}><Save size={14} />保存项目</button><span><ShieldCheck size={14} />导出 MP4 不添加产品水印</span></div>
         <button className="wide-secondary" onClick={() => notify('已创建一个可修改的副本')}><Pencil size={15} />返回修改分镜</button>
       </div>
     </div>

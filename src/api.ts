@@ -117,9 +117,9 @@ export const createVoiceover = (text: string, voiceId = 'male-qn-qingse', speed 
 export const getSoundTemplates = (mood: string) =>
   request<SoundTemplate[]>(`/api/sound-templates?mood=${encodeURIComponent(mood)}`)
 
-export const createMediaMix = (videoUrl: string, voiceUrl: string, musicUrl: string, durationSeconds: number, sourceDurationSeconds: number, packaging: { voiceoverText: string; brand: string; product: string; price: string; cta: string; segments: { order: number; start_seconds: number; duration_seconds: number; narration: string; overlay: string; voice_url?: string }[] }) =>
+export const createMediaMix = (videoUrl: string, voiceUrl: string, musicUrl: string, durationSeconds: number, sourceDurationSeconds: number, packaging: { voiceoverText: string; brand: string; product: string; price: string; cta: string; segments: { order: number; start_seconds: number; duration_seconds: number; narration: string; overlay: string; voice_url?: string }[] }, musicVolume = 0.2) =>
   request<MediaMixResponse>('/api/mixes', {
     method: 'POST',
-    body: JSON.stringify({ video_url: videoUrl, voice_url: voiceUrl, music_url: musicUrl, music_volume: 0.2, duration_seconds: durationSeconds, source_duration_seconds: sourceDurationSeconds, voiceover_text: packaging.voiceoverText, brand: packaging.brand, product: packaging.product, price: packaging.price, cta: packaging.cta, segments: packaging.segments }),
+    body: JSON.stringify({ video_url: videoUrl, voice_url: voiceUrl, music_url: musicUrl, music_volume: musicVolume, duration_seconds: durationSeconds, source_duration_seconds: sourceDurationSeconds, voiceover_text: packaging.voiceoverText, brand: packaging.brand, product: packaging.product, price: packaging.price, cta: packaging.cta, segments: packaging.segments }),
   })
 
