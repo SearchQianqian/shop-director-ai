@@ -147,6 +147,11 @@ function LoginScreen({ onAuthenticated }: { onAuthenticated: (token: string) => 
     <div className="login-atmosphere" aria-hidden="true"><i /><i /><i /><span /></div>
     <section className="login-story">
       <div className="login-brand"><BrandMark /><strong>小店导演</strong></div>
+      <div className="login-floaters" aria-hidden="true">
+        <span><ScanSearch size={14} />理解商品</span>
+        <span><Film size={14} />规划镜头</span>
+        <span><Sparkles size={14} />生成成片</span>
+      </div>
       <div className="login-message">
         <h1>让一个好想法，<br />成为一支好视频。</h1>
       </div>
