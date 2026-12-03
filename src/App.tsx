@@ -12,8 +12,6 @@ import { backendEnabled, createAgentRun, createMediaMix, createVideoTask, create
 import type { AudioTaskResponse, SoundTemplate, VideoTaskResponse } from './api'
 import type { AudioPlan, Brief, Concept, GenerationMethod, Shot, Stage } from './types'
 import type { VideoSettings } from './types'
-import './sound.css'
-import './flow-fixes.css'
 
 const stages: { id: Stage; label: string; helper: string }[] = [
   { id: 'brief', label: '说清想法', helper: '商品与目标' },
