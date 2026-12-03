@@ -12,39 +12,26 @@
 .login-atmosphere i:nth-child(1){width:42vw;height:42vw;left:6%;top:-17%;background:radial-gradient(circle at 40% 40%,rgba(193,132,255,.88),rgba(107,58,214,.3) 44%,transparent 70%);animation:directorLightOne 7s ease-in-out infinite alternate}
 .login-atmosphere i:nth-child(2){width:38vw;height:38vw;right:-5%;bottom:-19%;background:radial-gradient(circle at 45% 40%,rgba(55,210,226,.66),rgba(27,88,137,.24) 48%,transparent 72%);animation:directorLightTwo 9s ease-in-out infinite alternate}
 .login-atmosphere i:nth-child(3){width:27vw;height:27vw;left:39%;top:37%;background:radial-gradient(circle,rgba(146,92,246,.68),rgba(92,61,176,.2) 47%,transparent 72%);animation:directorLightThree 6s ease-in-out infinite alternate}
-.login-atmosphere span{position:absolute;left:22%;top:-34%;width:20%;height:168%;transform:rotate(18deg);background:linear-gradient(90deg,transparent,rgba(187,154,255,.07),transparent);filter:blur(8px);animation:directorBeam 18s ease-in-out infinite alternate}
+.login-atmosphere span{position:absolute;left:22%;top:-34%;width:20%;height:168%;transform:rotate(18deg);background:linear-gradient(90deg,transparent,rgba(187,154,255,.11),transparent);filter:blur(8px);animation:directorBeam 8s ease-in-out infinite alternate}
+.login-atmosphere:after{content:"";position:absolute;inset:-20%;opacity:.16;background-image:linear-gradient(rgba(195,170,255,.16) 1px,transparent 1px),linear-gradient(90deg,rgba(102,215,221,.1) 1px,transparent 1px);background-size:70px 70px;mask-image:radial-gradient(circle at 50% 50%,#000,transparent 70%);animation:backgroundGridDrift 12s linear infinite}
 .login-story,.login-panel{position:relative;z-index:1;background:transparent}
 .login-story{padding-left:clamp(48px,5vw,78px);padding-right:clamp(48px,5vw,78px)}
-.login-story:after{content:"";position:absolute;z-index:-1;inset:8% 4%;border:1px solid rgba(194,162,255,.08);border-radius:46% 54% 58% 42% / 42% 38% 62% 58%;animation:directorOrbit 22s ease-in-out infinite alternate;pointer-events:none}
-.login-floaters{position:absolute;z-index:2;inset:0;pointer-events:none}
-.login-floaters span{position:absolute;display:flex;align-items:center;gap:7px;padding:9px 12px;border:1px solid rgba(195,168,255,.24);border-radius:999px;background:rgba(24,19,35,.62);box-shadow:0 12px 32px rgba(0,0,0,.3),inset 0 1px rgba(255,255,255,.08);backdrop-filter:blur(12px);color:#cdbdff;font-size:9px}
-.login-floaters span:nth-child(1){left:63%;top:19%;animation:floatTagOne 4.8s ease-in-out infinite}
-.login-floaters span:nth-child(2){left:72%;top:42%;color:#8ee5dc;border-color:rgba(91,213,206,.24);animation:floatTagTwo 5.6s ease-in-out infinite}
-.login-floaters span:nth-child(3){left:54%;bottom:17%;animation:floatTagThree 4.2s ease-in-out infinite}
+.login-story:after{content:"";position:absolute;z-index:-1;inset:8% 4%;border:1px solid rgba(194,162,255,.08);border-radius:46% 54% 58% 42% / 42% 38% 62% 58%;animation:directorOrbit 12s ease-in-out infinite alternate;pointer-events:none}
 .login-message{max-width:620px}
 .login-message h1{font-size:clamp(52px,4.8vw,72px)}
 .login-panel{padding:clamp(32px,5vw,72px)}
-.login-brand{animation:brandFloat 4.8s ease-in-out infinite}
-.login-message{animation:messageFloat 5.5s ease-in-out infinite}
-.login-card{position:relative;width:min(430px,100%);padding:34px;border-color:rgba(192,163,255,.2);background:linear-gradient(145deg,rgba(27,24,36,.88),rgba(13,13,19,.82));box-shadow:0 34px 110px rgba(0,0,0,.62),0 0 70px rgba(116,74,221,.13),inset 0 1px 0 rgba(255,255,255,.06);backdrop-filter:blur(24px) saturate(1.18);animation:cardFloat 8s ease-in-out infinite}
+.login-card{position:relative;width:min(430px,100%);padding:34px;border-color:rgba(192,163,255,.2);background:linear-gradient(145deg,rgba(27,24,36,.88),rgba(13,13,19,.82));box-shadow:0 34px 110px rgba(0,0,0,.62),0 0 70px rgba(116,74,221,.13),inset 0 1px 0 rgba(255,255,255,.06);backdrop-filter:blur(24px) saturate(1.18)}
 .login-card:before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:linear-gradient(135deg,rgba(210,185,255,.36),transparent 36%,rgba(74,220,213,.18));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
 .login-card-head>span{background:linear-gradient(145deg,rgba(155,99,244,.3),rgba(54,189,202,.12));box-shadow:inset 0 0 0 1px rgba(194,164,255,.1)}
 .login-input{background:rgba(16,15,23,.72);border-color:rgba(180,165,208,.18)}
-.login-submit{background:linear-gradient(120deg,#9f70f4,#7450df 48%,#3a9db5);background-size:180% 100%;animation:loginButtonGlow 7s ease-in-out infinite}
+.login-submit{background:linear-gradient(120deg,#9f70f4,#7450df 52%,#517cda)}
 @keyframes directorLightOne{to{transform:translate(15vw,17vh) scale(1.18)}}
 @keyframes directorLightTwo{to{transform:translate(-18vw,-14vh) scale(.86)}}
 @keyframes directorLightThree{to{transform:translate(12vw,-15vh) scale(1.28)}}
 @keyframes directorBeam{to{transform:translateX(29vw) rotate(24deg);opacity:.45}}
 @keyframes directorOrbit{to{transform:rotate(9deg) scale(1.04);border-radius:58% 42% 41% 59% / 54% 61% 39% 46%}}
-@keyframes brandFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
-@keyframes messageFloat{0%,100%{transform:translate3d(0,7px,0)}50%{transform:translate3d(0,-14px,0)}}
-@keyframes cardFloat{0%,100%{transform:translate3d(0,8px,0)}50%{transform:translate3d(0,-14px,0);box-shadow:0 48px 135px rgba(0,0,0,.7),0 0 96px rgba(116,74,221,.24),inset 0 1px 0 rgba(255,255,255,.08)}}
-@keyframes floatTagOne{0%,100%{transform:translate3d(0,0,0) rotate(-2deg)}50%{transform:translate3d(18px,-20px,0) rotate(3deg)}}
-@keyframes floatTagTwo{0%,100%{transform:translate3d(0,8px,0) rotate(2deg)}50%{transform:translate3d(-16px,-16px,0) rotate(-3deg)}}
-@keyframes floatTagThree{0%,100%{transform:translate3d(0,0,0) rotate(1deg)}50%{transform:translate3d(12px,-24px,0) rotate(-2deg)}}
-@keyframes loginButtonGlow{0%,100%{background-position:0 50%}50%{background-position:100% 50%}}
-@media(prefers-reduced-motion:reduce){.login-atmosphere i,.login-atmosphere span,.login-story:after,.login-brand,.login-message,.login-card,.login-submit,.login-floaters span{animation:none!important}}
-@media(max-width:820px){.login-floaters{display:none}}
+@keyframes backgroundGridDrift{to{transform:translate3d(70px,70px,0)}}
+@media(prefers-reduced-motion:reduce){.login-atmosphere i,.login-atmosphere span,.login-atmosphere:after,.login-story:after{animation:none!important}}
 .composer-question{display:flex;align-items:center;gap:8px;padding:13px 17px 4px;color:#c7b7ee;font-size:10px;font-weight:650}
 .composer-question svg{color:#8f6ce6}
 .asset-understanding{display:flex;align-items:center;justify-content:center;gap:7px;color:#66cba7;font-size:8px;margin:11px 0 -3px}
