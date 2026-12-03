@@ -67,19 +67,34 @@ const estimateProductionCost = (duration: number) => Math.min(15, Math.max(4, du
 const defaultShotNarration = (shot: Shot, brief: Brief) => {
   const brand = brief.brand || '这家小店'
   const product = brief.product || '本期新品'
-  if (shot.order === 1) return `来到${brand}，今天认识一下全新${product}。`
-  if (shot.order === 2) return `${product}正式登场，从外观到细节都值得认真看看。`
-  if (shot.title.includes('卖点') || shot.title.includes('核心')) return `${brief.sellingPoint || shot.evidence || '用真实细节，把产品的好清楚呈现出来'}。`
-  if (shot.order === 4) return `真实体验之后，更能感受到${product}带来的不同。`
-  return [brief.price ? `现在${brief.price}` : '', brief.cta || `欢迎到${brand}亲自体验`].filter(Boolean).join('，') + '。'
+  if (shot.order === 1) return `${brand}，今天上新。`
+  if (shot.order === 2) return `${product}，正式登场。`
+  if (shot.title.includes('卖点') || shot.title.includes('核心')) return brief.price ? `新品价 ${brief.price}。` : `${brief.sellingPoint || '细节见真章'}。`
+  if (shot.order === 4) return '一口就懂它的特别。'
+  return brief.cta ? `${brief.cta.replace(/[。！？!?]+$/u, '')}。` : `来${brand}尝尝。`
 }
 
 const voiceBudgetForShot = (shot: Pick<Shot, 'duration'>) => Math.max(1, shot.duration - 1)
-const fitNarrationToBudget = (text: string, shot: Pick<Shot, 'duration'>) => {
-  const clean = text.trim()
+const fitNarrationToBudget = (text: string, shot: Pick<Shot, 'duration' | 'order'>, brief: Brief) => {
+  const clean = text.trim().replace(/\s+/g, '')
   const maxChars = Math.max(5, Math.floor(voiceBudgetForShot(shot) * 4.2))
   if (clean.length <= maxChars) return clean
-  return `${clean.slice(0, maxChars).replace(/[，、；：,.!?。！？]+$/u, '')}。`
+
+  // Keep complete semantic units. Never cut narration in the middle of a word or sentence.
+  const clauses = clean.split(/[，、；：。！？,.!?]+/u).map((item) => item.trim()).filter(Boolean)
+  const completeClause = clauses.find((item) => item.length >= 4 && item.length + 1 <= maxChars)
+  if (completeClause) return `${completeClause}。`
+
+  const brand = brief.brand || '小店'
+  const product = brief.product || '新品'
+  const fallbacks: Record<number, string[]> = {
+    1: [`${brand}今天上新。`, '今天有新品。'],
+    2: [`${product}登场。`, '新品登场。'],
+    3: [brief.price ? `新品价${brief.price}。` : '', brief.sellingPoint ? `${brief.sellingPoint}。` : '', '细节见真章。'],
+    4: ['一口就懂它的特别。', '一试就懂。'],
+    5: [brief.cta ? `${brief.cta.replace(/[。！？!?]+$/u, '')}。` : '', `来${brand}尝尝。`, '现在就来尝尝。'],
+  }
+  return (fallbacks[shot.order] || ['值得一试。']).find((item) => item && item.length <= maxChars) || '值得一试。'
 }
 
 const buildShots = (brief: Brief, concept: Concept, assetCount: number): Shot[] => {
@@ -410,7 +425,7 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
     if (!voicedShots.length || audioBusy) return
     setAudioBusy(true)
     try {
-      const fittedVoiceovers = Object.fromEntries(voicedShots.map((shot) => [shot.id, fitNarrationToBudget(shotVoiceovers[shot.id], shot)]))
+      const fittedVoiceovers = Object.fromEntries(voicedShots.map((shot) => [shot.id, fitNarrationToBudget(shotVoiceovers[shot.id], shot, brief)]))
       const results = await Promise.all(voicedShots.map(async (shot) => [shot.id, await createVoiceover(fittedVoiceovers[shot.id])] as const))
       const tasks = Object.fromEntries(results)
       const narration = voicedShots.map((shot) => fittedVoiceovers[shot.id]).join(' ')
