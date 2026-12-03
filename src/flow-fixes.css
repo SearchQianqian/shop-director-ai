@@ -6,12 +6,36 @@
 .brand-mark{width:34px;height:34px;border-radius:0;background:none;box-shadow:none;overflow:visible}
 .brand-mark .director-mark{width:34px;height:34px}
 .login-message h1{margin-bottom:0}
-.login-page{grid-template-columns:minmax(540px,1fr) minmax(500px,1fr)}
+.login-page{grid-template-columns:minmax(540px,1fr) minmax(500px,1fr);position:relative;overflow:hidden;isolation:isolate;background:#08070c}
+.login-atmosphere{position:absolute;z-index:0;inset:-12%;overflow:hidden;background:radial-gradient(circle at 48% 48%,rgba(90,54,160,.16),transparent 32%),linear-gradient(135deg,#0b0910,#07070a 62%)}
+.login-atmosphere i{position:absolute;display:block;border-radius:50%;filter:blur(18px);opacity:.58;will-change:transform}
+.login-atmosphere i:nth-child(1){width:42vw;height:42vw;left:6%;top:-17%;background:radial-gradient(circle at 40% 40%,rgba(181,122,255,.76),rgba(107,58,214,.2) 44%,transparent 70%);animation:directorLightOne 16s ease-in-out infinite alternate}
+.login-atmosphere i:nth-child(2){width:38vw;height:38vw;right:-5%;bottom:-19%;background:radial-gradient(circle at 45% 40%,rgba(54,191,211,.5),rgba(27,88,137,.17) 48%,transparent 72%);animation:directorLightTwo 19s ease-in-out infinite alternate}
+.login-atmosphere i:nth-child(3){width:27vw;height:27vw;left:39%;top:37%;background:radial-gradient(circle,rgba(132,84,232,.48),rgba(92,61,176,.12) 47%,transparent 72%);animation:directorLightThree 13s ease-in-out infinite alternate}
+.login-atmosphere span{position:absolute;left:22%;top:-34%;width:20%;height:168%;transform:rotate(18deg);background:linear-gradient(90deg,transparent,rgba(187,154,255,.07),transparent);filter:blur(8px);animation:directorBeam 18s ease-in-out infinite alternate}
+.login-story,.login-panel{position:relative;z-index:1;background:transparent}
 .login-story{padding-left:clamp(48px,5vw,78px);padding-right:clamp(48px,5vw,78px)}
+.login-story:after{content:"";position:absolute;z-index:-1;inset:8% 4%;border:1px solid rgba(194,162,255,.08);border-radius:46% 54% 58% 42% / 42% 38% 62% 58%;animation:directorOrbit 22s ease-in-out infinite alternate;pointer-events:none}
 .login-message{max-width:620px}
 .login-message h1{font-size:clamp(52px,4.8vw,72px)}
 .login-panel{padding:clamp(32px,5vw,72px)}
-.login-card{width:min(430px,100%);padding:34px}
+.login-brand{animation:brandFloat 7s ease-in-out infinite}
+.login-message{animation:messageFloat 9s ease-in-out infinite}
+.login-card{position:relative;width:min(430px,100%);padding:34px;border-color:rgba(192,163,255,.2);background:linear-gradient(145deg,rgba(27,24,36,.88),rgba(13,13,19,.82));box-shadow:0 34px 110px rgba(0,0,0,.62),0 0 70px rgba(116,74,221,.13),inset 0 1px 0 rgba(255,255,255,.06);backdrop-filter:blur(24px) saturate(1.18);animation:cardFloat 8s ease-in-out infinite}
+.login-card:before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:linear-gradient(135deg,rgba(210,185,255,.36),transparent 36%,rgba(74,220,213,.18));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+.login-card-head>span{background:linear-gradient(145deg,rgba(155,99,244,.3),rgba(54,189,202,.12));box-shadow:inset 0 0 0 1px rgba(194,164,255,.1)}
+.login-input{background:rgba(16,15,23,.72);border-color:rgba(180,165,208,.18)}
+.login-submit{background:linear-gradient(120deg,#9f70f4,#7450df 48%,#3a9db5);background-size:180% 100%;animation:loginButtonGlow 7s ease-in-out infinite}
+@keyframes directorLightOne{to{transform:translate(12vw,14vh) scale(1.14)}}
+@keyframes directorLightTwo{to{transform:translate(-15vw,-11vh) scale(.9)}}
+@keyframes directorLightThree{to{transform:translate(9vw,-12vh) scale(1.22)}}
+@keyframes directorBeam{to{transform:translateX(29vw) rotate(24deg);opacity:.45}}
+@keyframes directorOrbit{to{transform:rotate(9deg) scale(1.04);border-radius:58% 42% 41% 59% / 54% 61% 39% 46%}}
+@keyframes brandFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+@keyframes messageFloat{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(0,-9px,0)}}
+@keyframes cardFloat{0%,100%{transform:translate3d(0,0,0)}50%{transform:translate3d(0,-8px,0);box-shadow:0 42px 125px rgba(0,0,0,.67),0 0 86px rgba(116,74,221,.19),inset 0 1px 0 rgba(255,255,255,.08)}}
+@keyframes loginButtonGlow{0%,100%{background-position:0 50%}50%{background-position:100% 50%}}
+@media(prefers-reduced-motion:reduce){.login-atmosphere i,.login-atmosphere span,.login-story:after,.login-brand,.login-message,.login-card,.login-submit{animation:none!important}}
 .composer-question{display:flex;align-items:center;gap:8px;padding:13px 17px 4px;color:#c7b7ee;font-size:10px;font-weight:650}
 .composer-question svg{color:#8f6ce6}
 .asset-understanding{display:flex;align-items:center;justify-content:center;gap:7px;color:#66cba7;font-size:8px;margin:11px 0 -3px}

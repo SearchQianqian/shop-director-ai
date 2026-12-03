@@ -144,6 +144,7 @@ function LoginScreen({ onAuthenticated }: { onAuthenticated: (token: string) => 
   }
 
   return <main className="login-page">
+    <div className="login-atmosphere" aria-hidden="true"><i /><i /><i /><span /></div>
     <section className="login-story">
       <div className="login-brand"><BrandMark /><strong>小店导演</strong></div>
       <div className="login-message">
