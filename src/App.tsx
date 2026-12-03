@@ -70,12 +70,25 @@ const defaultShotNarration = (shot: Shot, brief: Brief) => {
   const product = brief.product || '本期新品'
   if (shot.order === 1) return `${brand}，今天上新。`
   if (shot.order === 2) return `${product}，正式登场。`
-  if (shot.title.includes('卖点') || shot.title.includes('核心')) return brief.price ? `新品价 ${brief.price}。` : `${brief.sellingPoint || '细节见真章'}。`
+  if (shot.order === 3) return brief.price ? `新品价 ${brief.price}。` : `${brief.sellingPoint || '细节见真章'}。`
   if (shot.order === 4) return '一口就懂它的特别。'
   return brief.cta ? `${brief.cta.replace(/[。！？!?]+$/u, '')}。` : `来${brand}尝尝。`
 }
 
 const voiceBudgetForShot = (shot: Pick<Shot, 'duration'>) => Math.max(1, shot.duration - 1)
+const narrationFallbacks = (shot: Pick<Shot, 'order'>, brief: Brief) => {
+  const brand = brief.brand || '小店'
+  const product = brief.product || '新品'
+  const options: Record<number, string[]> = {
+    1: [`${brand}今天上新。`, '今天有新品。', '从这一杯开始。'],
+    2: [`${product}登场。`, '新品登场。', '主角来了。'],
+    3: [brief.price ? `新品价${brief.price}。` : '', brief.sellingPoint ? `${brief.sellingPoint}。` : '', '细节见真章。', '认真做好每一步。'],
+    4: ['一口就懂它的特别。', '一试就懂。', '好味道会说话。'],
+    5: [brief.cta ? `${brief.cta.replace(/[。！？!?]+$/u, '')}。` : '', `来${brand}尝尝。`, '现在就来尝尝。', '等你来发现。'],
+  }
+  return (options[shot.order] || ['值得一试。']).filter(Boolean)
+}
+const narrationKey = (text: string) => text.replace(/[\s，、；：。！？,.!?]/gu, '').toLowerCase()
 const fitNarrationToBudget = (text: string, shot: Pick<Shot, 'duration' | 'order'>, brief: Brief) => {
   const clean = text.trim().replace(/\s+/g, '')
   const maxChars = Math.max(5, Math.floor(voiceBudgetForShot(shot) * 4.2))
@@ -86,16 +99,7 @@ const fitNarrationToBudget = (text: string, shot: Pick<Shot, 'duration' | 'order
   const completeClause = clauses.find((item) => item.length >= 4 && item.length + 1 <= maxChars)
   if (completeClause) return `${completeClause}。`
 
-  const brand = brief.brand || '小店'
-  const product = brief.product || '新品'
-  const fallbacks: Record<number, string[]> = {
-    1: [`${brand}今天上新。`, '今天有新品。'],
-    2: [`${product}登场。`, '新品登场。'],
-    3: [brief.price ? `新品价${brief.price}。` : '', brief.sellingPoint ? `${brief.sellingPoint}。` : '', '细节见真章。'],
-    4: ['一口就懂它的特别。', '一试就懂。'],
-    5: [brief.cta ? `${brief.cta.replace(/[。！？!?]+$/u, '')}。` : '', `来${brand}尝尝。`, '现在就来尝尝。'],
-  }
-  return (fallbacks[shot.order] || ['值得一试。']).find((item) => item && item.length <= maxChars) || '值得一试。'
+  return narrationFallbacks(shot, brief).find((item) => item.length <= maxChars) || '值得一试。'
 }
 
 const buildShots = (brief: Brief, concept: Concept, assetCount: number): Shot[] => {
@@ -434,7 +438,16 @@ function StudioApp({ onLogout, demoMode }: { onLogout: () => void; demoMode: boo
     if (!voicedShots.length || audioBusy) return
     setAudioBusy(true)
     try {
-      const fittedVoiceovers = Object.fromEntries(voicedShots.map((shot) => [shot.id, fitNarrationToBudget(shotVoiceovers[shot.id], shot, brief)]))
+      const usedNarrations = new Set<string>()
+      const fittedVoiceovers = Object.fromEntries(voicedShots.map((shot) => {
+        const maxChars = Math.max(5, Math.floor(voiceBudgetForShot(shot) * 4.2))
+        let fitted = fitNarrationToBudget(shotVoiceovers[shot.id], shot, brief)
+        if (usedNarrations.has(narrationKey(fitted))) {
+          fitted = narrationFallbacks(shot, brief).find((item) => item.length <= maxChars && !usedNarrations.has(narrationKey(item))) || `第${shot.order}镜，值得一看。`
+        }
+        usedNarrations.add(narrationKey(fitted))
+        return [shot.id, fitted]
+      }))
       const results = await Promise.all(voicedShots.map(async (shot) => [shot.id, await createVoiceover(fittedVoiceovers[shot.id])] as const))
       const tasks = Object.fromEntries(results)
       const narration = voicedShots.map((shot) => fittedVoiceovers[shot.id]).join(' ')
