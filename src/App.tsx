@@ -26,20 +26,34 @@ const AUTH_TOKEN_KEY = 'shop-director-session'
 const authApiUrl = import.meta.env.VITE_AUTH_API_URL?.replace(/\/$/, '')
 
 function BrandMark({ className = '' }: { className?: string }) {
-  return <svg className={`director-mark ${className}`} viewBox="0 0 40 40" role="img" aria-label="小店导演">
+  return <svg className={`director-mark director-prism ${className}`} viewBox="0 0 48 48" role="img" aria-label="小店导演">
     <defs>
-      <linearGradient id="director-mark-gradient" x1="7" y1="5" x2="34" y2="36" gradientUnits="userSpaceOnUse">
-        <stop stopColor="#C29BFF" />
-        <stop offset="0.48" stopColor="#8B5CF6" />
-        <stop offset="1" stopColor="#5A3BCB" />
+      <linearGradient id="prism-violet" x1="9" y1="7" x2="28" y2="25" gradientUnits="userSpaceOnUse">
+        <stop stopColor="#C99AFF" />
+        <stop offset="1" stopColor="#8B5CF6" />
       </linearGradient>
+      <linearGradient id="prism-blue" x1="25" y1="17" x2="44" y2="34" gradientUnits="userSpaceOnUse">
+        <stop stopColor="#7D75FF" />
+        <stop offset="1" stopColor="#5269F3" />
+      </linearGradient>
+      <linearGradient id="prism-pink" x1="8" y1="23" x2="26" y2="45" gradientUnits="userSpaceOnUse">
+        <stop stopColor="#ED68C9" />
+        <stop offset="1" stopColor="#CB4DBB" />
+      </linearGradient>
+      <filter id="prism-soft-glow" x="-45%" y="-45%" width="190%" height="190%">
+        <feGaussianBlur stdDeviation="2.4" result="blur" />
+        <feFlood floodColor="#8C63FF" floodOpacity=".38" />
+        <feComposite in2="blur" operator="in" />
+        <feMerge><feMergeNode /><feMergeNode in="SourceGraphic" /></feMerge>
+      </filter>
     </defs>
-    <rect x="2" y="2" width="36" height="36" rx="12" fill="url(#director-mark-gradient)" />
-    <path d="M9.5 16.2 12.8 10h14.4l3.3 6.2" fill="none" stroke="white" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-    <path d="M11.2 17.5v10.3c0 1.2 1 2.2 2.2 2.2h13.2c1.2 0 2.2-1 2.2-2.2V17.5" fill="none" stroke="white" strokeWidth="2.2" strokeLinecap="round" />
-    <path d="m18 19.2 6.1 3.8-6.1 3.8v-7.6Z" fill="white" />
-    <path d="M13.1 14.2h13.8" stroke="white" strokeWidth="2.2" strokeLinecap="round" />
-    <circle cx="32.4" cy="7.7" r="2.1" fill="#7EF0D0" stroke="#17131F" strokeWidth="1.2" />
+    <g filter="url(#prism-soft-glow)">
+      <path d="M7 10.7c0-2.1 2.3-3.4 4.1-2.3L25 16.5l-7.8 4.7L7 15.2v-4.5Z" fill="url(#prism-violet)" />
+      <path d="m25 16.5 15.8-9.2c1.8-1 4.1.3 4.1 2.4v12.7l-9 5.3V17.3L25 23.7v-7.2Z" fill="url(#prism-blue)" />
+      <path d="m17.2 21.2 7.8 4.5v14.5c0 2.1-2.3 3.4-4.1 2.4L8.3 35.2A2.7 2.7 0 0 1 7 32.9V15.2l10.2 6Z" fill="url(#prism-pink)" />
+      <path d="m25 25.7 10.9-6.4v8.4L25 34.1v-8.4Z" fill="#FFFFFF" />
+      <circle cx="42.3" cy="7.3" r="3.1" fill="#61E8C8" stroke="#111018" strokeWidth="1.6" />
+    </g>
   </svg>
 }
 
