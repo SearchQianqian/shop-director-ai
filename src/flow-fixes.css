@@ -146,3 +146,52 @@
   .agent-trace-six{grid-template-columns:1fr 1fr 1fr}
   .publish-kit label{grid-template-columns:58px 1fr}.publish-kit label button{grid-column:2;justify-self:start;padding:0 10px}
 }
+
+/* Final presentation polish: quieter structure, readable on a projected screen. */
+.workspace>section{width:100%;max-width:1120px}
+.step-heading{margin-bottom:24px}
+.step-heading>span{font-size:11px}
+.step-heading p{font-size:13px;color:#a09da9;line-height:1.7}
+
+.job-list{gap:0;border:1px solid #292832;border-radius:14px;background:#121217;overflow:hidden}
+.job-row{border:0;border-radius:0;background:transparent;padding:13px 14px}
+.job-row+.job-row{border-top:1px solid #292832}
+.job-copy strong{font-size:12px}
+.job-copy>span,.job-status{font-size:10px}
+.version-chip,.approve-shot,.retry-button{font-size:9px}
+
+.sound-stage .step-heading{margin-bottom:18px}
+.sound-plan{margin:0;padding:20px 22px;border-color:#302b3a;background:linear-gradient(145deg,#16131c,#111116)}
+.sound-plan-head{padding-bottom:16px}
+.sound-plan-head span{font-size:12px}
+.sound-plan-head small{font-size:10px;color:#918b99}
+.shot-audio-list{gap:0;margin:12px 0 18px}
+.shot-audio-row{grid-template-columns:72px minmax(0,1fr) 126px;gap:14px;padding:16px 0;border:0;border-radius:0;background:transparent;align-items:end}
+.shot-audio-row+.shot-audio-row{border-top:1px solid #292631}
+.shot-audio-time{height:48px;font-size:14px}
+.shot-audio-time small{font-size:9px}
+.shot-audio-row label>span{font-size:10px;color:#9a93a3}
+.shot-audio-row input{height:46px;font-size:11px;border-color:#322f39;background:#17161d}
+.shot-voice-action{height:46px}
+.shot-voice-action>span{font-size:9px;color:#8d8696}
+.shot-voice-action button{height:32px;font-size:10px}
+.sound-plan-grid{gap:14px;margin-top:16px}
+.sound-plan-grid label>span{font-size:10px;color:#9a93a3}
+.sound-plan-grid input{font-size:11px}
+.sound-plan-actions{margin-top:16px;padding:14px 16px}
+.sound-plan-actions strong{font-size:11px}
+.sound-plan-actions span{font-size:9px}
+.sound-plan-actions button,.audio-result button{font-size:10px;min-height:36px}
+.sound-roadmap{font-size:9px;color:#817a89}
+
+.primary-button,.secondary-button{font-size:11px}
+.primary-button{min-width:148px}
+.action-hint{font-size:10px;color:#77747f}
+
+@media(max-width:820px){
+  .workspace>section{max-width:none}
+  .step-heading p{font-size:12px}
+  .shot-audio-row{grid-template-columns:56px 1fr;gap:10px;padding:14px 0}
+  .shot-voice-action{grid-column:2}
+  .sound-plan{padding:17px}
+}
