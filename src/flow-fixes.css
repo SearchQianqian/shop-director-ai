@@ -27,7 +27,8 @@
 .login-card{margin:0 auto}
 .login-card:before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:linear-gradient(135deg,rgba(210,185,255,.36),transparent 36%,rgba(74,220,213,.18));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
 .login-card-head>span{background:linear-gradient(145deg,rgba(155,99,244,.3),rgba(54,189,202,.12));box-shadow:inset 0 0 0 1px rgba(194,164,255,.1)}
-.login-input{background:rgba(16,15,23,.72);border-color:rgba(180,165,208,.18)}
+.login-input{overflow:hidden;background:#18171f;border-color:rgba(180,165,208,.18)}
+.login-input input{background:transparent!important}
 .login-submit{background:linear-gradient(120deg,#9f70f4,#7450df 52%,#517cda)}
 @keyframes directorLightOne{to{transform:translate(15vw,17vh) scale(1.18)}}
 @keyframes directorLightTwo{to{transform:translate(-18vw,-14vh) scale(.86)}}
@@ -45,7 +46,7 @@
 .login-input input:-webkit-autofill:hover,
 .login-input input:-webkit-autofill:focus{
   -webkit-text-fill-color:#f3f1f7;
-  -webkit-box-shadow:0 0 0 1000px #19191f inset;
+  -webkit-box-shadow:0 0 0 1000px #18171f inset;
   caret-color:#f3f1f7;
   transition:background-color 9999s ease-out;
 }
