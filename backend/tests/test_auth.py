@@ -35,3 +35,13 @@ def test_public_demo_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
     assert auth.validate_credentials("test1.bytedance", "12345678")
     assert not auth.validate_credentials("test1.bytedance", "wrong-password")
 
+
+def test_public_reviewer_works_with_existing_render_account(monkeypatch: pytest.MonkeyPatch) -> None:
+    def existing_render_settings() -> Settings:
+        return Settings(auth_required=True, auth_email="existing@example.com", auth_password="existing-password",
+                        auth_token_secret="render-secret")
+
+    monkeypatch.setattr(auth, "get_settings", existing_render_settings)
+    assert auth.validate_credentials("test1.bytedance", "12345678")
+    assert auth.validate_credentials("existing@example.com", "existing-password")
+
