@@ -5,12 +5,6 @@
 小店导演是一款面向小型商家与非专业创作者的 AI 视频创作 Agent。用户不需要掌握脚本写作、镜头语言、模型提示词或剪辑软件，只需说明商品、目标顾客和营销目标，系统便会把经营需求转译为创意策略、可审核分镜、生成任务、声音包装和最终成片。
 
 - 在线体验：<https://searchqianqian.github.io/shop-director-ai/>
-- 后端服务：<https://shop-director-ai-api-qianqian.onrender.com>
-- 演示视频：<https://ivziwmc2zd6.feishu.cn/minutes/obcnno133369kyy1s663yy3t>
-- 体验账号：`test1.bytedance`
-- 体验密码：`12345678`
-
-> Render 使用免费实例，长时间无请求后会休眠。首次访问可能需要约 50 秒唤醒，请勿在等待期间连续提交。
 
 ## 产品解决什么问题
 
