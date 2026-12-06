@@ -20,3 +20,11 @@ services:
         value: https://api.groq.com/openai/v1
       - key: VIDEO_PROVIDER
         value: mock
+      - key: AUTH_REQUIRED
+        value: true
+      - key: AUTH_EMAIL
+        value: test1.bytedance
+      - key: AUTH_PASSWORD
+        value: "12345678"
+      - key: AUTH_TOKEN_SECRET
+        generateValue: true

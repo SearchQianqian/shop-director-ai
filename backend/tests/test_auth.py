@@ -25,3 +25,13 @@ def test_rejects_modified_token(monkeypatch: pytest.MonkeyPatch) -> None:
         auth.require_auth(f"Bearer {token}x")
     assert error.value.status_code == 401
 
+
+def test_public_demo_credentials(monkeypatch: pytest.MonkeyPatch) -> None:
+    def demo_settings() -> Settings:
+        return Settings(auth_required=True, auth_email="test1.bytedance", auth_password="12345678",
+                        auth_token_secret="generated-by-render")
+
+    monkeypatch.setattr(auth, "get_settings", demo_settings)
+    assert auth.validate_credentials("test1.bytedance", "12345678")
+    assert not auth.validate_credentials("test1.bytedance", "wrong-password")
+
